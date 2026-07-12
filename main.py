@@ -1,30 +1,17 @@
-from core.crypto import (
-    generate_salt,
-    generate_nonce,
-    derive_key,
-    encrypt,
-    decrypt
-)
+from core.manager import create_vault
 
-password = input("Enter master password: ")
-plaintext = input("Enter text to encrypt: ")
 
-salt = generate_salt()
-nonce = generate_nonce()
+password = input("Master Password: ")
 
-key = derive_key(password, salt)
+text = input("Text to encrypt: ")
 
-ciphertext = encrypt(plaintext, key, nonce)
+result = create_vault(password, text)
 
-decrypted_text = decrypt(ciphertext, key, nonce)
+print("\nVault created successfully!")
 
-print("\n----- Results -----")
-print("Salt Length :", len(salt))
-print("Nonce Length:", len(nonce))
-print("Key Length  :", len(key))
+print("Salt Length :", len(result["salt"]))
+print("Nonce Length:", len(result["nonce"]))
+print("Key Length  :", len(result["key"]))
 
 print("\nCiphertext:")
-print(ciphertext)
-
-print("\nDecrypted Text:")
-print(decrypted_text)
+print(result["ciphertext"])
