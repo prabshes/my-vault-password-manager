@@ -23,3 +23,31 @@ def save_vault(filename, salt, nonce, ciphertext):
 
         # Ciphertext
         vault.write(ciphertext)
+
+
+def load_vault(filename):
+    """
+    Load an encrypted vault from disk.
+    """
+
+    with open(filename, "rb") as vault:
+
+        data = vault.read()
+
+    magic = data[:4]
+
+    version = data[4]
+
+    salt = data[5:21]
+
+    nonce = data[21:33]
+
+    ciphertext = data[33:]
+
+    return {
+        "magic": magic,
+        "version": version,
+        "salt": salt,
+        "nonce": nonce,
+        "ciphertext": ciphertext,
+    }
