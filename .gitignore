@@ -1,11 +1,22 @@
-# Ignore the Python virtual environment
-venv/
-.venv/
-
-# Ignore Python cache files
+# Python
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
 
-# Ignore the actual encrypted cault data
+# Virtual Environment
+venv/
+
+# IDE
+.vscode/
+.idea/
+
+# OS Files
+.DS_Store
+Thumbs.db
+
+# Test and Logs
+*.log
+
+# Local Vault Data (never commit real secrets)
 data/vault.dat
-

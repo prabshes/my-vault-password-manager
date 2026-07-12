@@ -1,17 +1,17 @@
-from core.manager import create_vault
+from core.vault import Vault
 
+vault = Vault()
 
-password = input("Master Password: ")
+vault.add_entry(
+    website="github.com",
+    username="prabin",
+    password="Secret123!"
+)
 
-text = input("Text to encrypt: ")
+vault.add_entry(
+    website="gmail.com",
+    username="demo@example.com",
+    password="AnotherPassword!"
+)
 
-result = create_vault(password, text)
-
-print("\nVault created successfully!")
-
-print("Salt Length :", len(result["salt"]))
-print("Nonce Length:", len(result["nonce"]))
-print("Key Length  :", len(result["key"]))
-
-print("\nCiphertext:")
-print(result["ciphertext"])
+print(vault.to_json())
