@@ -1,72 +1,139 @@
-from core.crypto import decrypt
-from core.storage import load_vault
-from core.vault import Vault
+from pathlib import Path
+
+from cryptography.exceptions import InvalidTag
+
+from core.constants import DEFAULT_VAULT_PATH
 from core.crypto import (
-    generate_salt,
-    generate_nonce,
+    decrypt,
     derive_key,
     encrypt,
+    generate_nonce,
+    generate_salt,
 )
-
-from core.storage import save_vault
-
-
-def create_vault(password, plaintext):
-    """
-    Create a new encrypted vault.
-    """
-
-    salt = generate_salt()
-
-    nonce = generate_nonce()
-
-    key = derive_key(password, salt)
-
-    ciphertext = encrypt(plaintext, key, nonce)
-
-    save_vault(
-        "data/vault.dat",
-        salt,
-        nonce,
-        ciphertext,
-    )
-
-    return {
-        "salt": salt,
-        "nonce": nonce,
-        "key": key,
-        "ciphertext": ciphertext,
-    }
+from core.exceptions import VaultLockedError
+from core.generator import generate_password
+from core.storage import load_vault, save_vault
+from core.vault import Vault
 
 
-def unlock_vault(password):
-    """
-    Load and decrypt the vault.
-    """
+class VaultManager:
+    """Coordinates the vault, cryptography and storage layers."""
 
-    vault_data = load_vault("data/vault.dat")
+    def __init__(self, filename: str | Path = DEFAULT_VAULT_PATH):
+        self.filename = Path(filename)
+        self._vault: Vault | None = None
+        self._key: bytes | None = None
+        self._salt: bytes | None = None
 
-    # Verify file header
-    if vault_data["magic"] != b"PVM1":
-        raise ValueError("Invalid vault file.")
+    @property
+    def is_unlocked(self) -> bool:
+        return self._vault is not None and self._key is not None
 
-    if vault_data["version"] != 1:
-        raise ValueError("Unsupported vault version.")
+    @property
+    def vault(self) -> Vault:
+        self._require_unlocked()
+        return self._vault  # type: ignore[return-value]
 
-    # Regenerate encryption key
-    key = derive_key(
-        password,
-        vault_data["salt"]
-    )
+    def vault_exists(self) -> bool:
+        return self.filename.exists()
 
-    # Decrypt vault
-    json_data = decrypt(
-        vault_data["ciphertext"],
-        key,
-        vault_data["nonce"]
-    )
+    def create_vault(
+        self,
+        password: str,
+        overwrite: bool = False,
+    ) -> Vault:
+        if self.vault_exists() and not overwrite:
+            raise FileExistsError(
+                "A vault already exists. Unlock it or allow overwrite."
+            )
 
-    # Rebuild Vault object
-    vault = Vault.from_json(json_data)
+        self._salt = generate_salt()
+        self._key = derive_key(password, self._salt)
+        self._vault = Vault()
 
-    return vault
+        self.save()
+        return self._vault
+
+    def unlock(self, password: str) -> Vault:
+        vault_data = load_vault(self.filename)
+
+        key = derive_key(password, vault_data["salt"])
+
+        try:
+            json_data = decrypt(
+                vault_data["ciphertext"],
+                key,
+                vault_data["nonce"],
+            )
+        except InvalidTag as error:
+            raise ValueError(
+                "Incorrect master password or corrupted vault."
+            ) from error
+
+        self._vault = Vault.from_json(json_data)
+        self._key = key
+        self._salt = vault_data["salt"]
+
+        return self._vault
+
+    def save(self) -> None:
+        self._require_unlocked()
+
+        nonce = generate_nonce()
+
+        ciphertext = encrypt(
+            self.vault.to_json(),
+            self._key,  # type: ignore[arg-type]
+            nonce,
+        )
+
+        save_vault(
+            self.filename,
+            self._salt,  # type: ignore[arg-type]
+            nonce,
+            ciphertext,
+        )
+
+    def lock(self) -> None:
+        self._vault = None
+        self._key = None
+        self._salt = None
+
+    def change_master_password(self, new_password: str) -> None:
+        self._require_unlocked()
+
+        self._salt = generate_salt()
+        self._key = derive_key(new_password, self._salt)
+
+        self.save()
+
+    def add_password(self, **entry_data):
+        entry = self.vault.add_entry(**entry_data)
+        self.save()
+        return entry
+
+    def update_password(self, entry_id: str, **changes):
+        entry = self.vault.update_entry(entry_id, **changes)
+        self.save()
+        return entry
+
+    def delete_password(self, entry_id: str) -> None:
+        self.vault.delete_entry(entry_id)
+        self.save()
+
+    def search_passwords(self, query: str):
+        return self.vault.search(query)
+
+    def list_passwords(self):
+        return self.vault.list_entries()
+
+    @staticmethod
+    def generate_password(
+        length: int = 20,
+        include_symbols: bool = True,
+    ) -> str:
+        return generate_password(length, include_symbols)
+
+    def _require_unlocked(self) -> None:
+        if not self.is_unlocked:
+            raise VaultLockedError("The vault is locked.")

@@ -1,71 +1,64 @@
 import os
 
-
-
-from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
-def generate_salt():
-    """
-    Generate a random 16-byte salt.
-    """
-    return os.urandom(16)
+from core.constants import (
+    KEY_LENGTH,
+    NONCE_LENGTH,
+    PBKDF2_ITERATIONS,
+    SALT_LENGTH,
+)
 
-def generate_nonce():
-    """
-    Generate a random 12-byte nonce for AES-GCM.
-    """
-    return os.urandom(12)
 
-def derive_key(password, salt):
-    """
-    Derive a 256-bit encryption key from the user's master password.
-    """
+def generate_salt() -> bytes:
+    """Generate a secure random salt."""
+    return os.urandom(SALT_LENGTH)
 
-    # Create the PBKDF2 key derivation function
+
+def generate_nonce() -> bytes:
+    """Generate a fresh AES-GCM nonce."""
+    return os.urandom(NONCE_LENGTH)
+
+
+def derive_key(password: str, salt: bytes) -> bytes:
+    """Derive a 256-bit key from a master password."""
+
+    if not password:
+        raise ValueError("Master password cannot be empty.")
+
     kdf = PBKDF2HMAC(
         algorithm=hashes.SHA256(),
-        length=32,          # 32 bytes = 256-bit key
+        length=KEY_LENGTH,
         salt=salt,
-        iterations=600000,
+        iterations=PBKDF2_ITERATIONS,
     )
 
-    # Convert password to bytes and derive the key
-    key = kdf.derive(password.encode())
+    return kdf.derive(password.encode("utf-8"))
 
-    return key
 
-def encrypt(plaintext, key, nonce):
-    """
-    Encrypt plaintext using AES-256-GCM.
-    """
+def encrypt(plaintext: str, key: bytes, nonce: bytes) -> bytes:
+    """Encrypt UTF-8 text using AES-256-GCM."""
 
-    # Create an AES-GCM cipher object
     aesgcm = AESGCM(key)
 
-    # Convert plaintext to bytes and encrypt
-    ciphertext = aesgcm.encrypt(
+    return aesgcm.encrypt(
         nonce,
-        plaintext.encode(),
-        None
+        plaintext.encode("utf-8"),
+        None,
     )
 
-    return ciphertext
 
-def decrypt(ciphertext, key, nonce):
-    """
-    Decrypt ciphertext using AES-256-GCM.
-    """
+def decrypt(ciphertext: bytes, key: bytes, nonce: bytes) -> str:
+    """Decrypt AES-256-GCM ciphertext into UTF-8 text."""
 
-    # Create an AES-GCM cipher object
     aesgcm = AESGCM(key)
 
-    # Decrypt and convert bytes back to a string
     plaintext = aesgcm.decrypt(
         nonce,
         ciphertext,
-        None
+        None,
     )
 
-    return plaintext.decode()
+    return plaintext.decode("utf-8")
