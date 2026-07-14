@@ -14,7 +14,7 @@ from core.exceptions import VaultLockedError
 from core.generator import generate_password
 from core.storage import load_vault, save_vault
 from core.vault import Vault
-
+from core.validation import validate_master_password
 
 class VaultManager:
     """Coordinates the vault, cryptography and storage layers."""
@@ -42,6 +42,11 @@ class VaultManager:
         password: str,
         overwrite: bool = False,
     ) -> Vault:
+
+        valid, message = validate_master_password(password)
+
+        if not valid:
+            raise ValueError(message)
         if self.vault_exists() and not overwrite:
             raise FileExistsError(
                 "A vault already exists. Unlock it or allow overwrite."
@@ -101,6 +106,11 @@ class VaultManager:
 
     def change_master_password(self, new_password: str) -> None:
         self._require_unlocked()
+
+        valid, message = validate_master_password(new_password)
+
+        if not valid:
+            raise ValueError(message)
 
         self._salt = generate_salt()
         self._key = derive_key(new_password, self._salt)
