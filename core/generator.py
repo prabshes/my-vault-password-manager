@@ -1,14 +1,16 @@
 import secrets
 import string
 
+from core.validation import validate_password_length
 
 def generate_password(length: int = 20, include_symbols: bool = True) -> str:
     """
     Generate a cryptographically secure password.
     """
+    valid, message = validate_password_length(length)
 
     if length < 12:
-        raise ValueError("Password length must be at least 12 characters.")
+        raise ValueError(message)
 
     groups = [
         string.ascii_lowercase,
