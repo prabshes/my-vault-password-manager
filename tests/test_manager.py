@@ -1,7 +1,8 @@
 import pytest
 
-from core.exceptions import VaultLockedError
+from core.exceptions import EntryNotFoundError, VaultLockedError
 from core.manager import VaultManager
+from core.models import PasswordEntry
 
 
 def test_new_manager_starts_locked(tmp_path):
@@ -75,6 +76,7 @@ def test_list_passwords_while_locked_raises_error(tmp_path):
 
 
 MASTER_PASSWORD = "correct-horse-test"
+NEW_MASTER_PASSWORD = "new-correct-horse-test"
 
 
 def test_create_vault_creates_file(tmp_path):
@@ -174,3 +176,399 @@ def test_unlock_with_wrong_password_raises_error_and_stays_locked(tmp_path):
         manager.unlock("wrong-password-test")
 
     assert manager.is_unlocked is False
+
+
+def test_add_password_returns_password_entry(tmp_path):
+    manager = VaultManager(tmp_path / "vault.dat")
+    manager.create_vault(MASTER_PASSWORD)
+
+    entry = manager.add_password(
+        title="Example",
+        website="https://example.com",
+        username="test-user",
+        password="TestPassword123!",
+    )
+    assert entry.title == "Example"
+    assert entry.website == "https://example.com"
+    assert entry.username == "test-user"
+    assert entry.password == "TestPassword123!"
+
+    assert isinstance(entry, PasswordEntry)
+
+
+def test_added_password_appears_in_list(tmp_path):
+    manager = VaultManager(tmp_path / "vault.dat")
+    manager.create_vault(MASTER_PASSWORD)
+
+    entry = manager.add_password(
+        title="Example",
+        website="https://example.com",
+        username="test-user",
+        password="TestPassword123!",
+    )
+
+    entries = manager.list_passwords()
+
+    assert len(entries) == 1
+    assert entries[0].id == entry.id
+
+
+def test_add_password_is_automatically_saved(tmp_path):
+    vault_path = tmp_path / "vault.dat"
+
+    manager = VaultManager(vault_path)
+    manager.create_vault(MASTER_PASSWORD)
+
+    entry = manager.add_password(
+        title="Example",
+        website="https://example.com",
+        username="test-user",
+        password="TestPassword123!",
+    )
+
+    manager.lock()
+
+    reopened_manager = VaultManager(vault_path)
+    reopened_manager.unlock(MASTER_PASSWORD)
+
+    entries = reopened_manager.list_passwords()
+
+    assert len(entries) == 1
+    assert entries[0].id == entry.id
+
+
+def test_update_password_changes_entry(tmp_path):
+    manager = VaultManager(tmp_path / "vault.dat")
+    manager.create_vault(MASTER_PASSWORD)
+
+    entry = manager.add_password(
+        title="Example",
+        website="https://example.com",
+        username="test-user",
+        password="TestPassword123!",
+    )
+
+    updated_entry = manager.update_password(
+        entry.id,
+        title="Updated Example",
+        username="updated-user",
+    )
+
+    assert updated_entry.id == entry.id
+    assert updated_entry.title == "Updated Example"
+    assert updated_entry.username == "updated-user"
+
+
+def test_update_password_is_automatically_saved(tmp_path):
+    vault_path = tmp_path / "vault.dat"
+
+    manager = VaultManager(vault_path)
+    manager.create_vault(MASTER_PASSWORD)
+
+    entry = manager.add_password(
+        title="Example",
+        website="https://example.com",
+        username="test-user",
+        password="TestPassword123!",
+    )
+
+    manager.update_password(
+        entry.id,
+        title="Updated Example",
+    )
+
+    manager.lock()
+
+    reopened_manager = VaultManager(vault_path)
+    reopened_manager.unlock(MASTER_PASSWORD)
+
+    entries = reopened_manager.list_passwords()
+
+    assert len(entries) == 1
+    assert entries[0].title == "Updated Example"
+
+
+def test_delete_password_removes_entry(tmp_path):
+    manager = VaultManager(tmp_path / "vault.dat")
+    manager.create_vault(MASTER_PASSWORD)
+
+    entry = manager.add_password(
+        title="Example",
+        website="https://example.com",
+        username="test-user",
+        password="TestPassword123!",
+    )
+
+    manager.delete_password(entry.id)
+
+    entries = manager.list_passwords()
+
+    assert entries == []
+
+
+def test_delete_password_removes_entry(tmp_path):
+    manager = VaultManager(tmp_path / "vault.dat")
+    manager.create_vault(MASTER_PASSWORD)
+
+    entry = manager.add_password(
+        title="Example",
+        website="https://example.com",
+        username="test-user",
+        password="TestPassword123!",
+    )
+
+    manager.delete_password(entry.id)
+
+    assert manager.list_passwords() == []
+
+
+def test_delete_password_is_automatically_saved(tmp_path):
+    vault_path = tmp_path / "vault.dat"
+
+    manager = VaultManager(vault_path)
+    manager.create_vault(MASTER_PASSWORD)
+
+    entry = manager.add_password(
+        title="Example",
+        website="https://example.com",
+        username="test-user",
+        password="TestPassword123!",
+    )
+
+    manager.delete_password(entry.id)
+    manager.lock()
+
+    reopened_manager = VaultManager(vault_path)
+    reopened_manager.unlock(MASTER_PASSWORD)
+
+    assert reopened_manager.list_passwords() == []
+
+
+def test_update_missing_password_raises_error(tmp_path):
+    manager = VaultManager(tmp_path / "vault.dat")
+    manager.create_vault(MASTER_PASSWORD)
+
+    with pytest.raises(
+        EntryNotFoundError,
+        match="Password entry not found.",
+    ):
+        manager.update_password(
+            "missing-entry-id",
+            title="Updated Example",
+        )
+
+
+def test_delete_missing_password_raises_error(tmp_path):
+    manager = VaultManager(tmp_path / "vault.dat")
+    manager.create_vault(MASTER_PASSWORD)
+
+    with pytest.raises(
+        EntryNotFoundError,
+        match="Password entry not found.",
+    ):
+        manager.delete_password("missing-entry-id")
+
+
+def test_search_passwords_finds_matching_fields(tmp_path):
+    manager = VaultManager(tmp_path / "vault.dat")
+    manager.create_vault(MASTER_PASSWORD)
+
+    manager.add_password(
+        title="GitHub",
+        website="https://github.com",
+        username="prabin-test",
+        password="TestPassword123!",
+        notes="Development account",
+    )
+
+    assert len(manager.search_passwords("GitHub")) == 1
+    assert len(manager.search_passwords("github.com")) == 1
+    assert len(manager.search_passwords("prabin-test")) == 1
+    assert len(manager.search_passwords("Development")) == 1
+
+
+def test_search_passwords_is_case_insensitive(tmp_path):
+    manager = VaultManager(tmp_path / "vault.dat")
+    manager.create_vault(MASTER_PASSWORD)
+
+    manager.add_password(
+        title="GitHub",
+        website="https://github.com",
+        username="test-user",
+        password="TestPassword123!",
+    )
+
+    results = manager.search_passwords("gItHuB")
+
+    assert len(results) == 1
+    assert results[0].title == "GitHub"
+
+
+def test_search_passwords_does_not_search_password_values(tmp_path):
+    manager = VaultManager(tmp_path / "vault.dat")
+    manager.create_vault(MASTER_PASSWORD)
+
+    manager.add_password(
+        title="Example",
+        website="https://example.com",
+        username="test-user",
+        password="UniqueSecretPassword123!",
+    )
+
+    results = manager.search_passwords("UniqueSecretPassword123!")
+
+    assert results == []
+
+
+def test_list_passwords_places_favorites_first(tmp_path):
+    manager = VaultManager(tmp_path / "vault.dat")
+    manager.create_vault(MASTER_PASSWORD)
+
+    manager.add_password(
+        title="Alpha",
+        website="https://alpha.example.com",
+        username="alpha-user",
+        password="TestPassword123!",
+        favorite=False,
+    )
+
+    manager.add_password(
+        title="Zulu",
+        website="https://zulu.example.com",
+        username="zulu-user",
+        password="TestPassword123!",
+        favorite=True,
+    )
+
+    entries = manager.list_passwords()
+
+    assert entries[0].title == "Zulu"
+    assert entries[0].favorite is True
+    assert entries[1].title == "Alpha"
+    assert entries[1].favorite is False
+
+
+def test_list_passwords_sorts_titles_alphabetically(tmp_path):
+    manager = VaultManager(tmp_path / "vault.dat")
+    manager.create_vault(MASTER_PASSWORD)
+
+    manager.add_password(
+        title="Zulu",
+        website="https://zulu.example.com",
+        username="zulu-user",
+        password="TestPassword123!",
+    )
+
+    manager.add_password(
+        title="alpha",
+        website="https://alpha.example.com",
+        username="alpha-user",
+        password="TestPassword123!",
+    )
+
+    manager.add_password(
+        title="Bravo",
+        website="https://bravo.example.com",
+        username="bravo-user",
+        password="TestPassword123!",
+    )
+
+    titles = [entry.title for entry in manager.list_passwords()]
+
+    assert titles == ["alpha", "Bravo", "Zulu"]
+
+
+def test_empty_search_returns_sorted_entries(tmp_path):
+    manager = VaultManager(tmp_path / "vault.dat")
+    manager.create_vault(MASTER_PASSWORD)
+
+    manager.add_password(
+        title="Zulu",
+        website="https://zulu.example.com",
+        username="zulu-user",
+        password="TestPassword123!",
+    )
+
+    manager.add_password(
+        title="Alpha",
+        website="https://alpha.example.com",
+        username="alpha-user",
+        password="TestPassword123!",
+        favorite=True,
+    )
+
+    results = manager.search_passwords("   ")
+
+    assert [entry.title for entry in results] == ["Alpha", "Zulu"]
+
+
+def test_change_master_password_rejects_short_password(tmp_path):
+    manager = VaultManager(tmp_path / "vault.dat")
+    manager.create_vault(MASTER_PASSWORD)
+
+    with pytest.raises(
+        ValueError,
+        match="Master password must contain at least 12 characters.",
+    ):
+        manager.change_master_password("short")
+
+    assert manager.is_unlocked is True
+
+
+def test_change_master_password_preserves_vault_contents(tmp_path):
+    vault_path = tmp_path / "vault.dat"
+
+    manager = VaultManager(vault_path)
+    manager.create_vault(MASTER_PASSWORD)
+
+    entry = manager.add_password(
+        title="Example",
+        website="https://example.com",
+        username="test-user",
+        password="TestPassword123!",
+    )
+
+    manager.change_master_password(NEW_MASTER_PASSWORD)
+    manager.lock()
+
+    reopened_manager = VaultManager(vault_path)
+    reopened_manager.unlock(NEW_MASTER_PASSWORD)
+
+    entries = reopened_manager.list_passwords()
+
+    assert len(entries) == 1
+    assert entries[0].id == entry.id
+    assert entries[0].title == "Example"
+
+
+def test_old_password_fails_after_master_password_change(tmp_path):
+    vault_path = tmp_path / "vault.dat"
+
+    manager = VaultManager(vault_path)
+    manager.create_vault(MASTER_PASSWORD)
+    manager.change_master_password(NEW_MASTER_PASSWORD)
+    manager.lock()
+
+    reopened_manager = VaultManager(vault_path)
+
+    with pytest.raises(
+        ValueError,
+        match="Incorrect master password or corrupted vault.",
+    ):
+        reopened_manager.unlock(MASTER_PASSWORD)
+
+    assert reopened_manager.is_unlocked is False
+
+
+def test_new_password_succeeds_after_master_password_change(tmp_path):
+    vault_path = tmp_path / "vault.dat"
+
+    manager = VaultManager(vault_path)
+    manager.create_vault(MASTER_PASSWORD)
+    manager.change_master_password(NEW_MASTER_PASSWORD)
+    manager.lock()
+
+    reopened_manager = VaultManager(vault_path)
+    reopened_manager.unlock(NEW_MASTER_PASSWORD)
+
+    assert reopened_manager.is_unlocked is True
