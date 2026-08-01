@@ -1,17 +1,61 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1.0"
-    >
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Vault</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
+
 <body>
-    <main>
-        <h1>My Vault Password Manager</h1>
-        <p>The web interface is running.</p>
+    <main class="vault-container">
+        <section class="vault-card">
+            <h1>My Vault</h1>
+            <p class="subtitle">Local encrypted password manager</p>
+
+            <div id="status-message">
+                Checking vault status...
+            </div>
+
+            <form id="create-vault-form" hidden>
+                <h2>Create Vault</h2>
+
+                <label for="create-password">
+                    Master password
+                </label>
+
+                <input id="create-password" name="password" type="password" minlength="12" required>
+
+                <label for="confirm-password">
+                    Confirm master password
+                </label>
+
+                <input id="confirm-password" name="confirm_password" type="password" minlength="12" required>
+
+                <button type="submit">
+                    Create Vault
+                </button>
+            </form>
+
+            <form id="unlock-vault-form" hidden>
+                <h2>Unlock Vault</h2>
+
+                <label for="unlock-password">
+                    Master password
+                </label>
+
+                <input id="unlock-password" name="password" type="password" required>
+
+                <button type="submit">
+                    Unlock Vault
+                </button>
+            </form>
+        </section>
     </main>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
+
 </html>

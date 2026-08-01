@@ -9,7 +9,7 @@ def test_homepage_loads_successfully(tmp_path):
     response = client.get("/")
 
     assert response.status_code == 200
-    assert b"My Vault Password Manager" in response.data
+    assert b"<h1>My Vault</h1>" in response.data
 
 
 def test_vault_status_endpoint_returns_json(tmp_path):
