@@ -100,3 +100,88 @@ def test_unlock_endpoint_requires_password(tmp_path):
 
     assert data["success"] is False
     assert data["error"] == "Master password is required."
+
+
+def test_entries_endpoint_rejects_access_while_vault_is_locked(tmp_path):
+    vault_path = tmp_path / "vault.dat"
+    master_password = "correct-horse-test"
+
+    app = create_app(vault_path)
+    app.config["TESTING"] = True
+
+    vault_manager = app.extensions["vault_manager"]
+    vault_manager.create_vault(master_password)
+    vault_manager.lock()
+
+    client = app.test_client()
+    response = client.get("/api/vault/entries")
+
+    assert response.status_code == 423
+    assert response.is_json is True
+
+    data = response.get_json()
+
+    assert data["success"] is False
+    assert data["error"] == "The vault is locked."
+
+
+def test_entries_endpoint_returns_password_metadata_when_unlocked(tmp_path):
+    vault_path = tmp_path / "vault.dat"
+    master_password = "correct-horse-test"
+
+    app = create_app(vault_path)
+    app.config["TESTING"] = True
+
+    vault_manager = app.extensions["vault_manager"]
+    vault_manager.create_vault(master_password)
+
+    favorite_entry = vault_manager.add_password(
+        title="GitHub",
+        website="https://github.com",
+        username="test-user",
+        password="github-secret-test",
+        notes="Development account",
+        favorite=True,
+    )
+
+    normal_entry = vault_manager.add_password(
+        title="Email",
+        website="https://mail.example.com",
+        username="test@example.com",
+        password="email-secret-test",
+        notes="Test email account",
+        favorite=False,
+    )
+
+    client = app.test_client()
+    response = client.get("/api/vault/entries")
+
+    assert response.status_code == 200
+    assert response.is_json is True
+
+    data = response.get_json()
+
+    assert data["success"] is True
+    assert data["count"] == 2
+    assert len(data["entries"]) == 2
+
+    # Favourite entries should appear first.
+    assert data["entries"][0]["id"] == favorite_entry.id
+    assert data["entries"][1]["id"] == normal_entry.id
+
+    assert data["entries"][0] == {
+        "id": favorite_entry.id,
+        "title": "GitHub",
+        "website": "https://github.com",
+        "username": "test-user",
+        "notes": "Development account",
+        "favorite": True,
+        "created_at": favorite_entry.created_at,
+        "updated_at": favorite_entry.updated_at,
+    }
+
+    # Password values must never appear in the list response.
+    assert "password" not in data["entries"][0]
+    assert "password" not in data["entries"][1]
+    assert b"github-secret-test" not in response.data
+    assert b"email-secret-test" not in response.data

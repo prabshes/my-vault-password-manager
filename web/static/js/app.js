@@ -1,43 +1,184 @@
-async function loadVaultStatus() {
-    const statusMessage = document.querySelector("#status-message");
-    const createForm = document.querySelector("#create-vault-form");
-    const unlockForm = document.querySelector("#unlock-vault-form");
+const startupCard = document.querySelector("#startup-card");
+const vaultDashboard = document.querySelector("#vault-dashboard");
+const statusMessage = document.querySelector("#status-message");
+const dashboardMessage = document.querySelector("#dashboard-message");
 
-    unlockForm.addEventListener("submit", async (event) => {
-        event.preventDefault();
+const createForm = document.querySelector("#create-vault-form");
+const unlockForm = document.querySelector("#unlock-vault-form");
 
-        const passwordInput = document.querySelector("#unlock-password");
-        const statusMessage = document.querySelector("#status-message");
+const passwordInput = document.querySelector("#unlock-password");
+const searchInput = document.querySelector("#entry-search");
+const entryList = document.querySelector("#entry-list");
+const emptyVaultMessage = document.querySelector("#empty-vault-message");
 
-        statusMessage.hidden = false;
-        statusMessage.textContent = "Unlocking vault...";
+let loadedEntries = [];
 
-        try {
-            const response = await fetch("/api/vault/unlock", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                    password: passwordInput.value,
-                }),
-            });
 
-            const data = await response.json();
+function showStartupScreen() {
+    startupCard.hidden = false;
+    vaultDashboard.hidden = true;
+}
 
-            if (!response.ok) {
-                throw new Error(data.error || "Unable to unlock vault.");
-            }
 
-            statusMessage.textContent = "Vault unlocked successfully.";
-            passwordInput.value = "";
-            unlockForm.hidden = true;
-        } catch (error) {
-            statusMessage.textContent = error.message;
-            passwordInput.value = "";
-            passwordInput.focus();
-        }
+function showDashboard() {
+    startupCard.hidden = true;
+    vaultDashboard.hidden = false;
+}
+
+
+function createEntryCard(entry) {
+    const card = document.createElement("article");
+    card.className = "entry-card";
+
+    const heading = document.createElement("div");
+    heading.className = "entry-card-header";
+
+    const title = document.createElement("h2");
+    title.textContent = entry.title || "Untitled";
+
+    heading.appendChild(title);
+
+    if (entry.favorite) {
+        const favorite = document.createElement("span");
+        favorite.className = "favorite-badge";
+        favorite.textContent = "★ Favorite";
+        heading.appendChild(favorite);
+    }
+
+    const website = document.createElement("p");
+    website.className = "entry-website";
+    website.textContent = entry.website || "No website";
+
+    const usernameLabel = document.createElement("span");
+    usernameLabel.className = "entry-label";
+    usernameLabel.textContent = "Username";
+
+    const username = document.createElement("p");
+    username.className = "entry-username";
+    username.textContent = entry.username || "No username";
+
+    card.appendChild(heading);
+    card.appendChild(website);
+    card.appendChild(usernameLabel);
+    card.appendChild(username);
+
+    if (entry.notes) {
+        const notesLabel = document.createElement("span");
+        notesLabel.className = "entry-label";
+        notesLabel.textContent = "Notes";
+
+        const notes = document.createElement("p");
+        notes.className = "entry-notes";
+        notes.textContent = entry.notes;
+
+        card.appendChild(notesLabel);
+        card.appendChild(notes);
+    }
+
+    return card;
+}
+
+
+function renderEntries(entries) {
+    entryList.replaceChildren();
+
+    if (entries.length === 0) {
+        emptyVaultMessage.hidden = false;
+        return;
+    }
+
+    emptyVaultMessage.hidden = true;
+
+    for (const entry of entries) {
+        entryList.appendChild(createEntryCard(entry));
+    }
+}
+
+
+function filterEntries() {
+    const query = searchInput.value.trim().toLowerCase();
+
+    if (!query) {
+        renderEntries(loadedEntries);
+        return;
+    }
+
+    const filteredEntries = loadedEntries.filter((entry) => {
+        return (
+            entry.title.toLowerCase().includes(query) ||
+            entry.website.toLowerCase().includes(query) ||
+            entry.username.toLowerCase().includes(query) ||
+            entry.notes.toLowerCase().includes(query)
+        );
     });
+
+    renderEntries(filteredEntries);
+}
+
+
+async function loadVaultEntries() {
+    dashboardMessage.hidden = false;
+    dashboardMessage.textContent = "Loading password entries...";
+
+    try {
+        const response = await fetch("/api/vault/entries");
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Unable to load password entries.");
+        }
+
+        loadedEntries = data.entries;
+        dashboardMessage.hidden = true;
+
+        renderEntries(loadedEntries);
+    } catch (error) {
+        dashboardMessage.hidden = false;
+        dashboardMessage.textContent = error.message;
+    }
+}
+
+
+async function unlockVault(event) {
+    event.preventDefault();
+
+    statusMessage.hidden = false;
+    statusMessage.textContent = "Unlocking vault...";
+
+    try {
+        const response = await fetch("/api/vault/unlock", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                password: passwordInput.value,
+            }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Unable to unlock vault.");
+        }
+
+        passwordInput.value = "";
+
+        showDashboard();
+        await loadVaultEntries();
+    } catch (error) {
+        statusMessage.textContent = error.message;
+        passwordInput.value = "";
+        passwordInput.focus();
+    }
+}
+
+
+async function loadVaultStatus() {
+    showStartupScreen();
+
+    statusMessage.hidden = false;
+    statusMessage.textContent = "Checking vault status...";
 
     try {
         const response = await fetch("/api/vault/status");
@@ -48,30 +189,33 @@ async function loadVaultStatus() {
 
         const data = await response.json();
 
+        if (data.is_unlocked) {
+            showDashboard();
+            await loadVaultEntries();
+            return;
+        }
+
         statusMessage.hidden = true;
 
         if (data.vault_exists) {
             unlockForm.hidden = false;
+            createForm.hidden = true;
         } else {
             createForm.hidden = false;
+            unlockForm.hidden = true;
         }
     } catch (error) {
+        statusMessage.hidden = false;
         statusMessage.textContent = error.message;
     }
 }
 
+
+createForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+});
+
+unlockForm.addEventListener("submit", unlockVault);
+searchInput.addEventListener("input", filterEntries);
+
 document.addEventListener("DOMContentLoaded", loadVaultStatus);
-
-document
-    .querySelector("#create-vault-form")
-    .addEventListener("submit", (event) => {
-        event.preventDefault();
-    });
-
-document
-    .querySelector("#unlock-vault-form")
-    .addEventListener("submit", (event) => {
-        event.preventDefault();
-    });
-
-

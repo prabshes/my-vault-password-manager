@@ -6,6 +6,7 @@ from flask import (
     request,
 )
 
+from core.exceptions import VaultLockedError
 
 web_blueprint = Blueprint("web", __name__)
 
@@ -78,5 +79,47 @@ def unlock_vault():
         {
             "success": True,
             "is_unlocked": vault_manager.is_unlocked,
+        }
+    )
+
+
+@web_blueprint.get("/api/vault/entries")
+def list_vault_entries():
+    """Return password-entry metadata when the vault is unlocked."""
+
+    vault_manager = current_app.extensions["vault_manager"]
+
+    try:
+        password_entries = vault_manager.list_passwords()
+    except VaultLockedError:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "The vault is locked.",
+                }
+            ),
+            423,
+        )
+
+    entries = [
+        {
+            "id": entry.id,
+            "title": entry.title,
+            "website": entry.website,
+            "username": entry.username,
+            "notes": entry.notes,
+            "favorite": entry.favorite,
+            "created_at": entry.created_at,
+            "updated_at": entry.updated_at,
+        }
+        for entry in password_entries
+    ]
+
+    return jsonify(
+        {
+            "success": True,
+            "count": len(entries),
+            "entries": entries,
         }
     )

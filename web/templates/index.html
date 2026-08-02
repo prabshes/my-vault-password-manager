@@ -11,7 +11,7 @@
 
 <body>
     <main class="vault-container">
-        <section class="vault-card">
+        <section id="startup-card" class="vault-card">
             <h1>My Vault</h1>
             <p class="subtitle">Local encrypted password manager</p>
 
@@ -26,13 +26,25 @@
                     Master password
                 </label>
 
-                <input id="create-password" name="password" type="password" minlength="12" required>
+                <input
+                    id="create-password"
+                    name="password"
+                    type="password"
+                    minlength="12"
+                    required
+                >
 
                 <label for="confirm-password">
                     Confirm master password
                 </label>
 
-                <input id="confirm-password" name="confirm_password" type="password" minlength="12" required>
+                <input
+                    id="confirm-password"
+                    name="confirm_password"
+                    type="password"
+                    minlength="12"
+                    required
+                >
 
                 <button type="submit">
                     Create Vault
@@ -46,12 +58,59 @@
                     Master password
                 </label>
 
-                <input id="unlock-password" name="password" type="password" required>
+                <input
+                    id="unlock-password"
+                    name="password"
+                    type="password"
+                    required
+                    autocomplete="current-password"
+                >
 
                 <button type="submit">
                     Unlock Vault
                 </button>
             </form>
+        </section>
+
+        <section id="vault-dashboard" class="dashboard" hidden>
+            <header class="dashboard-header">
+                <div>
+                    <h1>My Vault</h1>
+                    <p class="subtitle">Your encrypted password entries</p>
+                </div>
+
+                <button id="lock-vault-button" type="button">
+                    Lock Vault
+                </button>
+            </header>
+
+            <div class="dashboard-toolbar">
+                <label class="visually-hidden" for="entry-search">
+                    Search password entries
+                </label>
+
+                <input
+                    id="entry-search"
+                    type="search"
+                    placeholder="Search entries..."
+                    autocomplete="off"
+                >
+
+                <button id="add-entry-button" type="button">
+                    Add Password
+                </button>
+            </div>
+
+            <div id="dashboard-message" role="status">
+                Loading password entries...
+            </div>
+
+            <div id="entry-list" class="entry-list"></div>
+
+            <div id="empty-vault-message" hidden>
+                <h2>Your vault is empty</h2>
+                <p>Add your first password entry to get started.</p>
+            </div>
         </section>
     </main>
 
