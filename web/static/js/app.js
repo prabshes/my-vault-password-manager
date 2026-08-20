@@ -211,11 +211,45 @@ async function loadVaultStatus() {
 }
 
 
+async function lockVault() {
+    dashboardMessage.hidden = false;
+    dashboardMessage.textContent = "Locking vault...";
+
+    try {
+        const response = await fetch("/api/vault/lock", {
+            method: "POST",
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Unable to lock vault.");
+        }
+
+        loadedEntries = [];
+        entryList.replaceChildren();
+        searchInput.value = "";
+
+        showStartupScreen();
+
+        statusMessage.hidden = true;
+        unlockForm.hidden = false;
+        createForm.hidden = true;
+    } catch (error) {
+        dashboardMessage.hidden = false;
+        dashboardMessage.textContent = error.message;
+    }
+}
+
 createForm.addEventListener("submit", (event) => {
     event.preventDefault();
 });
 
 unlockForm.addEventListener("submit", unlockVault);
 searchInput.addEventListener("input", filterEntries);
+
+document
+    .querySelector("#lock-vault-button")
+    .addEventListener("click", lockVault);
 
 document.addEventListener("DOMContentLoaded", loadVaultStatus);

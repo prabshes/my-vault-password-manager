@@ -185,3 +185,28 @@ def test_entries_endpoint_returns_password_metadata_when_unlocked(tmp_path):
     assert "password" not in data["entries"][1]
     assert b"github-secret-test" not in response.data
     assert b"email-secret-test" not in response.data
+
+
+def test_lock_endpoint_locks_unlocked_vault(tmp_path):
+    vault_path = tmp_path / "vault.dat"
+    master_password = "correct-horse-test"
+
+    app = create_app(vault_path)
+    app.config["TESTING"] = True
+
+    vault_manager = app.extensions["vault_manager"]
+    vault_manager.create_vault(master_password)
+
+    assert vault_manager.is_unlocked is True
+
+    client = app.test_client()
+    response = client.post("/api/vault/lock")
+
+    assert response.status_code == 200
+    assert response.is_json is True
+
+    data = response.get_json()
+
+    assert data["success"] is True
+    assert data["is_unlocked"] is False
+    assert vault_manager.is_unlocked is False

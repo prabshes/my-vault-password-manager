@@ -123,3 +123,18 @@ def list_vault_entries():
             "entries": entries,
         }
     )
+
+
+@web_blueprint.post("/api/vault/lock")
+def lock_vault():
+    """Lock the vault and clear decrypted state."""
+
+    vault_manager = current_app.extensions["vault_manager"]
+    vault_manager.lock()
+
+    return jsonify(
+        {
+            "success": True,
+            "is_unlocked": vault_manager.is_unlocked,
+        }
+    )
