@@ -210,3 +210,78 @@ def test_lock_endpoint_locks_unlocked_vault(tmp_path):
     assert data["success"] is True
     assert data["is_unlocked"] is False
     assert vault_manager.is_unlocked is False
+
+
+def test_create_entry_endpoint_adds_password_when_unlocked(tmp_path):
+    vault_path = tmp_path / "vault.dat"
+    master_password = "correct-horse-test"
+
+    app = create_app(vault_path)
+    app.config["TESTING"] = True
+
+    vault_manager = app.extensions["vault_manager"]
+    vault_manager.create_vault(master_password)
+
+    client = app.test_client()
+
+    response = client.post(
+        "/api/vault/entries",
+        json={
+            "title": "Example",
+            "website": "https://example.com",
+            "username": "test-user",
+            "password": "test-secret-password",
+            "notes": "Test entry",
+            "favorite": False,
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.is_json is True
+
+    data = response.get_json()
+
+    assert data["success"] is True
+    assert data["entry"]["title"] == "Example"
+    assert data["entry"]["website"] == "https://example.com"
+    assert data["entry"]["username"] == "test-user"
+    assert data["entry"]["notes"] == "Test entry"
+    assert data["entry"]["favorite"] is False
+
+    assert "password" not in data["entry"]
+
+    entries = vault_manager.list_passwords()
+    assert len(entries) == 1
+    assert entries[0].password == "test-secret-password"
+
+
+def test_create_entry_endpoint_rejects_access_while_vault_is_locked(tmp_path):
+    vault_path = tmp_path / "vault.dat"
+    master_password = "correct-horse-test"
+
+    app = create_app(vault_path)
+    app.config["TESTING"] = True
+
+    vault_manager = app.extensions["vault_manager"]
+    vault_manager.create_vault(master_password)
+    vault_manager.lock()
+
+    client = app.test_client()
+
+    response = client.post(
+        "/api/vault/entries",
+        json={
+            "title": "Example",
+            "website": "https://example.com",
+            "username": "test-user",
+            "password": "test-secret-password",
+        },
+    )
+
+    assert response.status_code == 423
+    assert response.is_json is True
+
+    data = response.get_json()
+
+    assert data["success"] is False
+    assert data["error"] == "The vault is locked."

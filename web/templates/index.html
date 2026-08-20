@@ -26,25 +26,13 @@
                     Master password
                 </label>
 
-                <input
-                    id="create-password"
-                    name="password"
-                    type="password"
-                    minlength="12"
-                    required
-                >
+                <input id="create-password" name="password" type="password" minlength="12" required>
 
                 <label for="confirm-password">
                     Confirm master password
                 </label>
 
-                <input
-                    id="confirm-password"
-                    name="confirm_password"
-                    type="password"
-                    minlength="12"
-                    required
-                >
+                <input id="confirm-password" name="confirm_password" type="password" minlength="12" required>
 
                 <button type="submit">
                     Create Vault
@@ -58,13 +46,7 @@
                     Master password
                 </label>
 
-                <input
-                    id="unlock-password"
-                    name="password"
-                    type="password"
-                    required
-                    autocomplete="current-password"
-                >
+                <input id="unlock-password" name="password" type="password" required autocomplete="current-password">
 
                 <button type="submit">
                     Unlock Vault
@@ -89,17 +71,46 @@
                     Search password entries
                 </label>
 
-                <input
-                    id="entry-search"
-                    type="search"
-                    placeholder="Search entries..."
-                    autocomplete="off"
-                >
+                <input id="entry-search" type="search" placeholder="Search entries..." autocomplete="off">
 
                 <button id="add-entry-button" type="button">
                     Add Password
                 </button>
             </div>
+
+            <form id="add-entry-form" hidden>
+                <h2>Add Password</h2>
+
+                <label for="entry-title">Title</label>
+                <input id="entry-title" name="title" type="text">
+
+                <label for="entry-website">Website</label>
+                <input id="entry-website" name="website" type="url">
+
+                <label for="entry-username">Username</label>
+                <input id="entry-username" name="username" type="text">
+
+                <label for="entry-password">Password</label>
+                <input id="entry-password" name="password" type="password" required autocomplete="new-password">
+
+                <label for="entry-notes">Notes</label>
+                <textarea id="entry-notes" name="notes"></textarea>
+
+                <label>
+                    <input id="entry-favorite" name="favorite" type="checkbox">
+                    Favorite
+                </label>
+
+                <div>
+                    <button type="submit">
+                        Save Password
+                    </button>
+
+                    <button id="cancel-add-entry-button" type="button">
+                        Cancel
+                    </button>
+                </div>
+            </form>
 
             <div id="dashboard-message" role="status">
                 Loading password entries...

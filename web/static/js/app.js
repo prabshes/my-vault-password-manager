@@ -11,7 +11,66 @@ const searchInput = document.querySelector("#entry-search");
 const entryList = document.querySelector("#entry-list");
 const emptyVaultMessage = document.querySelector("#empty-vault-message");
 
+const addEntryButton = document.querySelector("#add-entry-button");
+const addEntryForm = document.querySelector("#add-entry-form");
+const cancelAddEntryButton = document.querySelector("#cancel-add-entry-button");
+
 let loadedEntries = [];
+
+function showAddEntryForm() {
+    addEntryForm.hidden = false;
+    document.querySelector("#entry-title").focus();
+}
+
+
+function hideAddEntryForm() {
+    addEntryForm.hidden = true;
+    addEntryForm.reset();
+}
+
+
+async function createEntry(event) {
+    event.preventDefault();
+
+    const title = document.querySelector("#entry-title").value;
+    const website = document.querySelector("#entry-website").value;
+    const username = document.querySelector("#entry-username").value;
+    const password = document.querySelector("#entry-password").value;
+    const notes = document.querySelector("#entry-notes").value;
+    const favorite = document.querySelector("#entry-favorite").checked;
+
+    dashboardMessage.hidden = false;
+    dashboardMessage.textContent = "Saving password...";
+
+    try {
+        const response = await fetch("/api/vault/entries", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                title,
+                website,
+                username,
+                password,
+                notes,
+                favorite,
+            }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Unable to save password.");
+        }
+
+        hideAddEntryForm();
+        await loadVaultEntries();
+    } catch (error) {
+        dashboardMessage.hidden = false;
+        dashboardMessage.textContent = error.message;
+    }
+}
 
 
 function showStartupScreen() {
@@ -247,6 +306,10 @@ createForm.addEventListener("submit", (event) => {
 
 unlockForm.addEventListener("submit", unlockVault);
 searchInput.addEventListener("input", filterEntries);
+
+addEntryButton.addEventListener("click", showAddEntryForm);
+cancelAddEntryButton.addEventListener("click", hideAddEntryForm);
+addEntryForm.addEventListener("submit", createEntry);
 
 document
     .querySelector("#lock-vault-button")
