@@ -6,6 +6,7 @@ from flask import (
     request,
 )
 
+from core.exceptions import EntryNotFoundError, VaultLockedError
 from core.exceptions import VaultLockedError
 
 web_blueprint = Blueprint("web", __name__)
@@ -203,4 +204,41 @@ def create_vault_entry():
             }
         ),
         201,
+    )
+
+
+@web_blueprint.get("/api/vault/entries/<entry_id>/password")
+def get_entry_password(entry_id):
+    """Return the password for one entry when the vault is unlocked."""
+
+    vault_manager = current_app.extensions["vault_manager"]
+
+    try:
+        entry = vault_manager.vault.get_entry(entry_id)
+    except VaultLockedError:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "The vault is locked.",
+                }
+            ),
+            423,
+        )
+    except EntryNotFoundError:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "Password entry not found.",
+                }
+            ),
+            404,
+        )
+
+    return jsonify(
+        {
+            "success": True,
+            "password": entry.password,
+        }
     )

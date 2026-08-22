@@ -134,6 +134,60 @@ function createEntryCard(entry) {
         card.appendChild(notes);
     }
 
+    const passwordArea = document.createElement("div");
+    passwordArea.className = "entry-password-area";
+
+    const passwordValue = document.createElement("span");
+    passwordValue.className = "entry-password";
+    passwordValue.textContent = "••••••••";
+    passwordValue.dataset.revealed = "false";
+
+    const revealButton = document.createElement("button");
+    revealButton.type = "button";
+    revealButton.textContent = "Reveal Password";
+
+    revealButton.addEventListener("click", async () => {
+        if (passwordValue.dataset.revealed === "true") {
+            passwordValue.textContent = "••••••••";
+            passwordValue.dataset.revealed = "false";
+            revealButton.textContent = "Reveal Password";
+            return;
+        }
+
+        revealButton.disabled = true;
+        revealButton.textContent = "Loading...";
+
+        try {
+            const response = await fetch(
+                `/api/vault/entries/${entry.id}/password`
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Unable to load password.");
+            }
+
+            passwordValue.textContent = data.password;
+            passwordValue.dataset.revealed = "true";
+            revealButton.textContent = "Hide Password";
+        } catch (error) {
+            dashboardMessage.hidden = false;
+            dashboardMessage.textContent = error.message;
+            revealButton.textContent = "Reveal Password";
+        } finally {
+            revealButton.disabled = false;
+        }
+    });
+
+    passwordArea.appendChild(passwordValue);
+    passwordArea.appendChild(revealButton);
+
+    card.appendChild(passwordArea);
+
+
+
+
     return card;
 }
 
