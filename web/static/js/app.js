@@ -137,6 +137,35 @@ function createEntryCard(entry) {
     const passwordArea = document.createElement("div");
     passwordArea.className = "entry-password-area";
 
+    const copyButton = document.createElement("button");
+    copyButton.type = "button";
+    copyButton.textContent = "Copy Password";
+
+    copyButton.addEventListener("click", async () => {
+        try {
+            const response = await fetch(
+                `/api/vault/entries/${entry.id}/password`
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Unable to load password.");
+            }
+
+            await navigator.clipboard.writeText(data.password);
+
+            copyButton.textContent = "Copied";
+
+            setTimeout(() => {
+                copyButton.textContent = "Copy Password";
+            }, 1500);
+        } catch (error) {
+            dashboardMessage.hidden = false;
+            dashboardMessage.textContent = error.message;
+        }
+    });
+
     const passwordValue = document.createElement("span");
     passwordValue.className = "entry-password";
     passwordValue.textContent = "••••••••";
@@ -182,6 +211,7 @@ function createEntryCard(entry) {
 
     passwordArea.appendChild(passwordValue);
     passwordArea.appendChild(revealButton);
+    passwordArea.appendChild(copyButton);
 
     card.appendChild(passwordArea);
 
