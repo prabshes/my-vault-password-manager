@@ -15,19 +15,58 @@ const addEntryButton = document.querySelector("#add-entry-button");
 const addEntryForm = document.querySelector("#add-entry-form");
 const cancelAddEntryButton = document.querySelector("#cancel-add-entry-button");
 
+let editingEntryId = null;
 let loadedEntries = [];
 
 function showAddEntryForm() {
+    editingEntryId = null;
+
     addEntryForm.hidden = false;
+    addEntryForm.reset();
+
     document.querySelector("#entry-title").focus();
 }
 
 
 function hideAddEntryForm() {
+    editingEntryId = null;
+
     addEntryForm.hidden = true;
     addEntryForm.reset();
 }
 
+
+async function showEditEntryForm(entry) {
+    editingEntryId = entry.id;
+
+    document.querySelector("#entry-title").value = entry.title;
+    document.querySelector("#entry-website").value = entry.website;
+    document.querySelector("#entry-username").value = entry.username;
+    document.querySelector("#entry-notes").value = entry.notes;
+    document.querySelector("#entry-favorite").checked = entry.favorite;
+
+    const passwordInput = document.querySelector("#entry-password");
+
+    try {
+        const response = await fetch(
+            `/api/vault/entries/${entry.id}/password`
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Unable to load password.");
+        }
+
+        passwordInput.value = data.password;
+
+        addEntryForm.hidden = false;
+        document.querySelector("#entry-title").focus();
+    } catch (error) {
+        dashboardMessage.hidden = false;
+        dashboardMessage.textContent = error.message;
+    }
+}
 
 async function createEntry(event) {
     event.preventDefault();
@@ -40,11 +79,24 @@ async function createEntry(event) {
     const favorite = document.querySelector("#entry-favorite").checked;
 
     dashboardMessage.hidden = false;
-    dashboardMessage.textContent = "Saving password...";
+    dashboardMessage.textContent =
+        editingEntryId === null
+            ? "Saving password..."
+            : "Updating password...";
 
     try {
-        const response = await fetch("/api/vault/entries", {
-            method: "POST",
+        const url =
+            editingEntryId === null
+                ? "/api/vault/entries"
+                : `/api/vault/entries/${editingEntryId}`;
+
+        const method =
+            editingEntryId === null
+                ? "POST"
+                : "PUT";
+
+        const response = await fetch(url, {
+            method,
             headers: {
                 "Content-Type": "application/json",
             },
@@ -61,7 +113,9 @@ async function createEntry(event) {
         const data = await response.json();
 
         if (!response.ok) {
-            throw new Error(data.error || "Unable to save password.");
+            throw new Error(
+                data.error || "Unable to save password."
+            );
         }
 
         hideAddEntryForm();
@@ -209,11 +263,23 @@ function createEntryCard(entry) {
         }
     });
 
+    const editButton = document.createElement("button");
+    editButton.type = "button";
+    editButton.textContent = "Edit";
+
+    editButton.addEventListener("click", () => {
+        showEditEntryForm(entry);
+    });
+
+
+
     passwordArea.appendChild(passwordValue);
     passwordArea.appendChild(revealButton);
     passwordArea.appendChild(copyButton);
 
     card.appendChild(passwordArea);
+
+    card.appendChild(editButton);
 
 
 

@@ -242,3 +242,77 @@ def get_entry_password(entry_id):
             "password": entry.password,
         }
     )
+
+
+@web_blueprint.put("/api/vault/entries/<entry_id>")
+def update_vault_entry(entry_id):
+    """Update an existing password entry when the vault is unlocked."""
+
+    request_data = request.get_json(silent=True) or {}
+
+    title = request_data.get("title", "")
+    website = request_data.get("website", "")
+    username = request_data.get("username", "")
+    password = request_data.get("password")
+    notes = request_data.get("notes", "")
+    favorite = request_data.get("favorite", False)
+
+    if not isinstance(password, str) or not password:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "Password is required.",
+                }
+            ),
+            400,
+        )
+
+    vault_manager = current_app.extensions["vault_manager"]
+
+    try:
+        entry = vault_manager.update_password(
+            entry_id,
+            title=title,
+            website=website,
+            username=username,
+            password=password,
+            notes=notes,
+            favorite=bool(favorite),
+        )
+    except VaultLockedError:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "The vault is locked.",
+                }
+            ),
+            423,
+        )
+    except EntryNotFoundError:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "Password entry not found.",
+                }
+            ),
+            404,
+        )
+
+    return jsonify(
+        {
+            "success": True,
+            "entry": {
+                "id": entry.id,
+                "title": entry.title,
+                "website": entry.website,
+                "username": entry.username,
+                "notes": entry.notes,
+                "favorite": entry.favorite,
+                "created_at": entry.created_at,
+                "updated_at": entry.updated_at,
+            },
+        }
+    )

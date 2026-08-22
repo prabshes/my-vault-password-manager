@@ -372,3 +372,127 @@ def test_password_endpoint_returns_404_for_unknown_entry(tmp_path):
 
     assert data["success"] is False
     assert data["error"] == "Password entry not found."
+
+
+def test_update_entry_endpoint_updates_password_entry_when_unlocked(tmp_path):
+    vault_path = tmp_path / "vault.dat"
+    master_password = "correct-horse-test"
+
+    app = create_app(vault_path)
+    app.config["TESTING"] = True
+
+    vault_manager = app.extensions["vault_manager"]
+    vault_manager.create_vault(master_password)
+
+    entry = vault_manager.add_password(
+        title="Old Title",
+        website="https://old.example.com",
+        username="old-user",
+        password="old-password",
+        notes="Old notes",
+        favorite=False,
+    )
+
+    client = app.test_client()
+
+    response = client.put(
+        f"/api/vault/entries/{entry.id}",
+        json={
+            "title": "New Title",
+            "website": "https://new.example.com",
+            "username": "new-user",
+            "password": "new-password",
+            "notes": "New notes",
+            "favorite": True,
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.is_json is True
+
+    data = response.get_json()
+
+    assert data["success"] is True
+    assert data["entry"]["title"] == "New Title"
+    assert data["entry"]["website"] == "https://new.example.com"
+    assert data["entry"]["username"] == "new-user"
+    assert data["entry"]["notes"] == "New notes"
+    assert data["entry"]["favorite"] is True
+    assert "password" not in data["entry"]
+
+    updated_entry = vault_manager.vault.get_entry(entry.id)
+
+    assert updated_entry.password == "new-password"
+
+
+def test_update_entry_endpoint_rejects_access_while_vault_is_locked(tmp_path):
+    vault_path = tmp_path / "vault.dat"
+    master_password = "correct-horse-test"
+
+    app = create_app(vault_path)
+    app.config["TESTING"] = True
+
+    vault_manager = app.extensions["vault_manager"]
+    vault_manager.create_vault(master_password)
+
+    entry = vault_manager.add_password(
+        title="Example",
+        website="https://example.com",
+        username="test-user",
+        password="test-password",
+    )
+
+    vault_manager.lock()
+
+    client = app.test_client()
+
+    response = client.put(
+        f"/api/vault/entries/{entry.id}",
+        json={
+            "title": "Updated",
+            "website": "https://example.com",
+            "username": "test-user",
+            "password": "new-password",
+            "notes": "",
+            "favorite": False,
+        },
+    )
+
+    assert response.status_code == 423
+
+    data = response.get_json()
+
+    assert data["success"] is False
+    assert data["error"] == "The vault is locked."
+
+
+def test_update_entry_endpoint_returns_404_for_unknown_entry(tmp_path):
+    vault_path = tmp_path / "vault.dat"
+    master_password = "correct-horse-test"
+
+    app = create_app(vault_path)
+    app.config["TESTING"] = True
+
+    vault_manager = app.extensions["vault_manager"]
+    vault_manager.create_vault(master_password)
+
+    client = app.test_client()
+
+    response = client.put(
+        "/api/vault/entries/not-a-real-entry",
+        json={
+            "title": "Updated",
+            "website": "https://example.com",
+            "username": "test-user",
+            "password": "new-password",
+            "notes": "",
+            "favorite": False,
+        },
+    )
+
+    assert response.status_code == 404
+
+    data = response.get_json()
+
+    assert data["success"] is False
+    assert data["error"] == "Password entry not found."
