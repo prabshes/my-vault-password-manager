@@ -496,3 +496,88 @@ def test_update_entry_endpoint_returns_404_for_unknown_entry(tmp_path):
 
     assert data["success"] is False
     assert data["error"] == "Password entry not found."
+
+
+def test_delete_entry_endpoint_deletes_password_entry_when_unlocked(tmp_path):
+    vault_path = tmp_path / "vault.dat"
+    master_password = "correct-horse-test"
+
+    app = create_app(vault_path)
+    app.config["TESTING"] = True
+
+    vault_manager = app.extensions["vault_manager"]
+    vault_manager.create_vault(master_password)
+
+    entry = vault_manager.add_password(
+        title="Delete Me",
+        website="https://example.com",
+        username="test-user",
+        password="test-password",
+    )
+
+    client = app.test_client()
+
+    response = client.delete(f"/api/vault/entries/{entry.id}")
+
+    assert response.status_code == 200
+    assert response.is_json is True
+
+    data = response.get_json()
+
+    assert data["success"] is True
+    assert vault_manager.list_passwords() == []
+
+
+def test_delete_entry_endpoint_rejects_access_while_vault_is_locked(tmp_path):
+    vault_path = tmp_path / "vault.dat"
+    master_password = "correct-horse-test"
+
+    app = create_app(vault_path)
+    app.config["TESTING"] = True
+
+    vault_manager = app.extensions["vault_manager"]
+    vault_manager.create_vault(master_password)
+
+    entry = vault_manager.add_password(
+        title="Delete Me",
+        website="https://example.com",
+        username="test-user",
+        password="test-password",
+    )
+
+    vault_manager.lock()
+
+    client = app.test_client()
+
+    response = client.delete(f"/api/vault/entries/{entry.id}")
+
+    assert response.status_code == 423
+    assert response.is_json is True
+
+    data = response.get_json()
+
+    assert data["success"] is False
+    assert data["error"] == "The vault is locked."
+
+
+def test_delete_entry_endpoint_returns_404_for_unknown_entry(tmp_path):
+    vault_path = tmp_path / "vault.dat"
+    master_password = "correct-horse-test"
+
+    app = create_app(vault_path)
+    app.config["TESTING"] = True
+
+    vault_manager = app.extensions["vault_manager"]
+    vault_manager.create_vault(master_password)
+
+    client = app.test_client()
+
+    response = client.delete("/api/vault/entries/not-a-real-entry")
+
+    assert response.status_code == 404
+    assert response.is_json is True
+
+    data = response.get_json()
+
+    assert data["success"] is False
+    assert data["error"] == "Password entry not found."

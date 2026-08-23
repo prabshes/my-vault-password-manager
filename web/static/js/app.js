@@ -271,6 +271,47 @@ function createEntryCard(entry) {
         showEditEntryForm(entry);
     });
 
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.textContent = "Delete";
+
+    deleteButton.addEventListener("click", async () => {
+        const confirmed = window.confirm(
+            `Delete "${entry.title}"? This cannot be undone.`
+        );
+
+        if (!confirmed) {
+            return;
+        }
+
+        dashboardMessage.hidden = false;
+        dashboardMessage.textContent = "Deleting password...";
+
+        try {
+            const response = await fetch(
+                `/api/vault/entries/${entry.id}`,
+                {
+                    method: "DELETE",
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.error || "Unable to delete password."
+                );
+            }
+
+            await loadVaultEntries();
+        } catch (error) {
+            dashboardMessage.hidden = false;
+            dashboardMessage.textContent = error.message;
+        }
+    });
+
+
+
 
 
     passwordArea.appendChild(passwordValue);
@@ -278,6 +319,7 @@ function createEntryCard(entry) {
     passwordArea.appendChild(copyButton);
 
     card.appendChild(passwordArea);
+    card.appendChild(deleteButton);
 
     card.appendChild(editButton);
 

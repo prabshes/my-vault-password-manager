@@ -316,3 +316,39 @@ def update_vault_entry(entry_id):
             },
         }
     )
+
+
+@web_blueprint.delete("/api/vault/entries/<entry_id>")
+def delete_vault_entry(entry_id):
+    """Delete a password entry when the vault is unlocked."""
+
+    vault_manager = current_app.extensions["vault_manager"]
+
+    try:
+        vault_manager.delete_password(entry_id)
+    except VaultLockedError:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "The vault is locked.",
+                }
+            ),
+            423,
+        )
+    except EntryNotFoundError:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "Password entry not found.",
+                }
+            ),
+            404,
+        )
+
+    return jsonify(
+        {
+            "success": True,
+        }
+    )
