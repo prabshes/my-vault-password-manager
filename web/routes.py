@@ -352,3 +352,71 @@ def delete_vault_entry(entry_id):
             "success": True,
         }
     )
+
+
+@web_blueprint.post("/api/vault/create")
+def create_vault():
+    """Create a new encrypted vault using a master password."""
+
+    request_data = request.get_json(silent=True) or {}
+
+    password = request_data.get("password")
+    confirm_password = request_data.get("confirm_password")
+
+    if not isinstance(password, str) or not password:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "Master password is required.",
+                }
+            ),
+            400,
+        )
+
+    if password != confirm_password:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "Master passwords do not match.",
+                }
+            ),
+            400,
+        )
+
+    vault_manager = current_app.extensions["vault_manager"]
+
+    if vault_manager.vault_exists():
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "A vault already exists.",
+                }
+            ),
+            409,
+        )
+
+    try:
+        vault_manager.create_vault(password)
+    except ValueError as error:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": str(error),
+                }
+            ),
+            400,
+        )
+
+    return (
+        jsonify(
+            {
+                "success": True,
+                "is_unlocked": vault_manager.is_unlocked,
+            }
+        ),
+        201,
+    )

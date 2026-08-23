@@ -127,6 +127,44 @@ async function createEntry(event) {
 }
 
 
+async function createVault(event) {
+    event.preventDefault();
+
+    const password = document.querySelector("#create-password").value;
+    const confirmPassword = document.querySelector("#confirm-password").value;
+
+    statusMessage.hidden = false;
+    statusMessage.textContent = "Creating vault...";
+
+    try {
+        const response = await fetch("/api/vault/create", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                password,
+                confirm_password: confirmPassword,
+            }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Unable to create vault.");
+        }
+
+        createForm.reset();
+
+        showDashboard();
+        await loadVaultEntries();
+    } catch (error) {
+        statusMessage.hidden = false;
+        statusMessage.textContent = error.message;
+    }
+}
+
+
 function showStartupScreen() {
     startupCard.hidden = false;
     vaultDashboard.hidden = true;
@@ -492,9 +530,7 @@ async function lockVault() {
     }
 }
 
-createForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-});
+createForm.addEventListener("submit", createVault);
 
 unlockForm.addEventListener("submit", unlockVault);
 searchInput.addEventListener("input", filterEntries);

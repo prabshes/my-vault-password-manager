@@ -581,3 +581,88 @@ def test_delete_entry_endpoint_returns_404_for_unknown_entry(tmp_path):
 
     assert data["success"] is False
     assert data["error"] == "Password entry not found."
+
+
+def test_create_vault_endpoint_creates_new_vault(tmp_path):
+    vault_path = tmp_path / "vault.dat"
+    master_password = "correct-horse-test"
+
+    app = create_app(vault_path)
+    app.config["TESTING"] = True
+
+    client = app.test_client()
+
+    response = client.post(
+        "/api/vault/create",
+        json={
+            "password": master_password,
+            "confirm_password": master_password,
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.is_json is True
+
+    data = response.get_json()
+
+    assert data["success"] is True
+    assert data["is_unlocked"] is True
+
+    vault_manager = app.extensions["vault_manager"]
+
+    assert vault_manager.vault_exists() is True
+    assert vault_manager.is_unlocked is True
+
+
+def test_create_vault_endpoint_rejects_mismatched_passwords(tmp_path):
+    vault_path = tmp_path / "vault.dat"
+
+    app = create_app(vault_path)
+    app.config["TESTING"] = True
+
+    client = app.test_client()
+
+    response = client.post(
+        "/api/vault/create",
+        json={
+            "password": "correct-horse-test",
+            "confirm_password": "different-password",
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.is_json is True
+
+    data = response.get_json()
+
+    assert data["success"] is False
+    assert data["error"] == "Master passwords do not match."
+
+
+def test_create_vault_endpoint_prevents_overwriting_existing_vault(tmp_path):
+    vault_path = tmp_path / "vault.dat"
+    master_password = "correct-horse-test"
+
+    app = create_app(vault_path)
+    app.config["TESTING"] = True
+
+    vault_manager = app.extensions["vault_manager"]
+    vault_manager.create_vault(master_password)
+
+    client = app.test_client()
+
+    response = client.post(
+        "/api/vault/create",
+        json={
+            "password": "another-password-test",
+            "confirm_password": "another-password-test",
+        },
+    )
+
+    assert response.status_code == 409
+    assert response.is_json is True
+
+    data = response.get_json()
+
+    assert data["success"] is False
+    assert data["error"] == "A vault already exists."
