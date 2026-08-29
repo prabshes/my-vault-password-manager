@@ -15,6 +15,9 @@ const addEntryButton = document.querySelector("#add-entry-button");
 const addEntryForm = document.querySelector("#add-entry-form");
 const cancelAddEntryButton = document.querySelector("#cancel-add-entry-button");
 
+const generatePasswordButton = document.querySelector("#generate-password-button");
+
+
 let editingEntryId = null;
 let loadedEntries = [];
 
@@ -28,6 +31,8 @@ function showAddEntryForm() {
 }
 
 
+
+
 function hideAddEntryForm() {
     editingEntryId = null;
 
@@ -35,6 +40,42 @@ function hideAddEntryForm() {
     addEntryForm.reset();
 }
 
+
+async function generateEntryPassword() {
+    const passwordInput = document.querySelector("#entry-password");
+
+    dashboardMessage.hidden = false;
+    dashboardMessage.textContent = "Generating password...";
+
+    try {
+        const response = await fetch("/api/password/generate", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                length: 20,
+                include_symbols: true,
+            }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.error || "Unable to generate password."
+            );
+        }
+
+        passwordInput.value = data.password;
+
+        dashboardMessage.hidden = false;
+        dashboardMessage.textContent = "Password generated.";
+    } catch (error) {
+        dashboardMessage.hidden = false;
+        dashboardMessage.textContent = error.message;
+    }
+}
 
 async function showEditEntryForm(entry) {
     editingEntryId = entry.id;
@@ -538,6 +579,9 @@ searchInput.addEventListener("input", filterEntries);
 addEntryButton.addEventListener("click", showAddEntryForm);
 cancelAddEntryButton.addEventListener("click", hideAddEntryForm);
 addEntryForm.addEventListener("submit", createEntry);
+
+generatePasswordButton.addEventListener("click", generateEntryPassword);
+
 
 document
     .querySelector("#lock-vault-button")

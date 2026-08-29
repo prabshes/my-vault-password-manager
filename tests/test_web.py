@@ -666,3 +666,49 @@ def test_create_vault_endpoint_prevents_overwriting_existing_vault(tmp_path):
 
     assert data["success"] is False
     assert data["error"] == "A vault already exists."
+
+
+def test_generate_password_endpoint_returns_generated_password(tmp_path):
+    app = create_app(tmp_path / "vault.dat")
+    app.config["TESTING"] = True
+
+    client = app.test_client()
+
+    response = client.post(
+        "/api/password/generate",
+        json={
+            "length": 20,
+            "include_symbols": True,
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.is_json is True
+
+    data = response.get_json()
+
+    assert data["success"] is True
+    assert isinstance(data["password"], str)
+    assert len(data["password"]) == 20
+
+
+def test_generate_password_endpoint_rejects_invalid_length(tmp_path):
+    app = create_app(tmp_path / "vault.dat")
+    app.config["TESTING"] = True
+
+    client = app.test_client()
+
+    response = client.post(
+        "/api/password/generate",
+        json={
+            "length": 4,
+            "include_symbols": True,
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.is_json is True
+
+    data = response.get_json()
+
+    assert data["success"] is False

@@ -420,3 +420,36 @@ def create_vault():
         ),
         201,
     )
+
+
+@web_blueprint.post("/api/password/generate")
+def generate_password():
+    """Generate a secure password using the existing core generator."""
+
+    request_data = request.get_json(silent=True) or {}
+
+    length = request_data.get("length", 20)
+    include_symbols = request_data.get("include_symbols", True)
+
+    try:
+        password = current_app.extensions["vault_manager"].generate_password(
+            length=length,
+            include_symbols=bool(include_symbols),
+        )
+    except (TypeError, ValueError) as error:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": str(error),
+                }
+            ),
+            400,
+        )
+
+    return jsonify(
+        {
+            "success": True,
+            "password": password,
+        }
+    )
