@@ -21,6 +21,33 @@ const generatePasswordButton = document.querySelector("#generate-password-button
 let editingEntryId = null;
 let loadedEntries = [];
 
+
+function showDashboardMessage(message) {
+    dashboardMessage.hidden = false;
+    dashboardMessage.textContent = message;
+}
+
+
+function clearDashboardMessage() {
+    dashboardMessage.hidden = true;
+    dashboardMessage.textContent = "";
+}
+
+
+function setButtonLoading(button, loadingText) {
+    button.dataset.originalText = button.textContent;
+    button.textContent = loadingText;
+    button.disabled = true;
+}
+
+
+function resetButton(button) {
+    button.textContent =
+        button.dataset.originalText || button.textContent;
+
+    button.disabled = false;
+}
+
 function showAddEntryForm() {
     editingEntryId = null;
 
@@ -119,11 +146,22 @@ async function createEntry(event) {
     const notes = document.querySelector("#entry-notes").value;
     const favorite = document.querySelector("#entry-favorite").checked;
 
-    dashboardMessage.hidden = false;
-    dashboardMessage.textContent =
-        editingEntryId === null
-            ? "Saving password..."
-            : "Updating password...";
+    const submitButton = addEntryForm.querySelector('button[type="submit"]');
+
+    const isEditing = editingEntryId !== null;
+
+    showDashboardMessage(
+        isEditing
+            ? "Updating password..."
+            : "Saving password..."
+    );
+
+    setButtonLoading(
+        submitButton,
+        isEditing
+            ? "Updating..."
+            : "Saving..."
+    );
 
     try {
         const url =
@@ -161,9 +199,23 @@ async function createEntry(event) {
 
         hideAddEntryForm();
         await loadVaultEntries();
+
+        showDashboardMessage(
+             isEditing
+               ? "Password entry updated successfully."
+               : "Password entry saved successfully."
+        );
+
+        setTimeout(() => {
+            clearDashboardMessage();
+        }, 4000);
+
+
+
     } catch (error) {
-        dashboardMessage.hidden = false;
-        dashboardMessage.textContent = error.message;
+        showDashboardMessage(error.message);
+    } finally {
+        resetButton(submitButton);
     }
 }
 
@@ -457,24 +509,26 @@ function filterEntries() {
 
 
 async function loadVaultEntries() {
-    dashboardMessage.hidden = false;
-    dashboardMessage.textContent = "Loading password entries...";
+    showDashboardMessage("Loading password entries...");
 
     try {
         const response = await fetch("/api/vault/entries");
         const data = await response.json();
 
         if (!response.ok) {
-            throw new Error(data.error || "Unable to load password entries.");
+            throw new Error(
+                data.error || "Unable to load password entries."
+            );
         }
 
         loadedEntries = data.entries;
-        dashboardMessage.hidden = true;
+
+        clearDashboardMessage();
 
         renderEntries(loadedEntries);
+
     } catch (error) {
-        dashboardMessage.hidden = false;
-        dashboardMessage.textContent = error.message;
+        showDashboardMessage(error.message);
     }
 }
 
