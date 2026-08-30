@@ -288,6 +288,16 @@ function createEntryCard(entry) {
 
             await navigator.clipboard.writeText(data.password);
 
+            setTimeout(async () => {
+                try {
+                    if (navigator.clipboard && window.isSecureContext) {
+                        await navigator.clipboard.writeText("");
+                    }
+                } catch (error) {
+                    // Ignore clipboard-clear errors.
+                }
+            }, 30000);
+
             copyButton.textContent = "Copied";
 
             setTimeout(() => {
