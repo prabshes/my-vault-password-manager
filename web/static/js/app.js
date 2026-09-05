@@ -445,9 +445,15 @@ function createEntryCard(entry) {
             }
 
             await loadVaultEntries();
+            showDashboardMessage(
+                "Password entry deleted successfully."
+               );
+
+            setTimeout(() => {
+                clearDashboardMessage();
+            }, 4000);
         } catch (error) {
-            dashboardMessage.hidden = false;
-            dashboardMessage.textContent = error.message;
+            showDashboardMessage(error.message);
         }
     });
 
