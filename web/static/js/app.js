@@ -325,6 +325,7 @@ function createEntryCard(entry) {
     passwordArea.className = "entry-password-area";
 
     const copyButton = document.createElement("button");
+    copyButton.setAttribute("aria-label", `Copy password for ${entry.title}`);
     copyButton.type = "button";
     copyButton.textContent = "Copy Password";
 
@@ -369,6 +370,9 @@ function createEntryCard(entry) {
     passwordValue.dataset.revealed = "false";
 
     const revealButton = document.createElement("button");
+    revealButton.setAttribute(
+        "aria-label", `Reveal password for ${entry.title}`
+    );
     revealButton.type = "button";
     revealButton.textContent = "Reveal Password";
 
@@ -407,6 +411,9 @@ function createEntryCard(entry) {
     });
 
     const editButton = document.createElement("button");
+    editButton.setAttribute(
+        "aria-label", `Edit password entry for ${entry.title}`
+    );
     editButton.type = "button";
     editButton.textContent = "Edit";
 
@@ -415,6 +422,9 @@ function createEntryCard(entry) {
     });
 
     const deleteButton = document.createElement("button");
+    deleteButton.setAttribute(
+        "aria-label", `Delete password entry for ${entry.title}`
+    );
     deleteButton.type = "button";
     deleteButton.textContent = "Delete";
 
