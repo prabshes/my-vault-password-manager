@@ -65,6 +65,8 @@ function hideAddEntryForm() {
 
     addEntryForm.hidden = true;
     addEntryForm.reset();
+
+    addEntryButton.focus();
 }
 
 
