@@ -257,18 +257,33 @@ def update_vault_entry(entry_id):
     notes = request_data.get("notes", "")
     favorite = request_data.get("favorite", False)
 
-    if not isinstance(password, str) or not password:
+    vault_manager = current_app.extensions["vault_manager"]
+
+    try:
+        existing_entry = vault_manager.vault.get_entry(entry_id)
+    except VaultLockedError:
         return (
             jsonify(
                 {
                     "success": False,
-                    "error": "Password is required.",
+                    "error": "The vault is locked.",
                 }
             ),
-            400,
+            423,
+        )
+    except EntryNotFoundError:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "Password entry not found.",
+                }
+            ),
+            404,
         )
 
-    vault_manager = current_app.extensions["vault_manager"]
+    if not isinstance(password, str) or not password:
+        password = existing_entry.password
 
     try:
         entry = vault_manager.update_password(

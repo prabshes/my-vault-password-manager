@@ -106,7 +106,7 @@ async function generateEntryPassword() {
     }
 }
 
-async function showEditEntryForm(entry) {
+function showEditEntryForm(entry) {
     editingEntryId = entry.id;
 
     document.querySelector("#entry-title").value = entry.title;
@@ -117,25 +117,11 @@ async function showEditEntryForm(entry) {
 
     const passwordInput = document.querySelector("#entry-password");
 
-    try {
-        const response = await fetch(
-            `/api/vault/entries/${entry.id}/password`
-        );
+    passwordInput.value = "";
+    passwordInput.placeholder = "Leave blank to keep current password";
 
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.error || "Unable to load password.");
-        }
-
-        passwordInput.value = data.password;
-
-        addEntryForm.hidden = false;
-        document.querySelector("#entry-title").focus();
-    } catch (error) {
-        dashboardMessage.hidden = false;
-        dashboardMessage.textContent = error.message;
-    }
+    addEntryForm.hidden = false;
+    document.querySelector("#entry-title").focus();
 }
 
 async function createEntry(event) {
@@ -151,6 +137,11 @@ async function createEntry(event) {
     const submitButton = addEntryForm.querySelector('button[type="submit"]');
 
     const isEditing = editingEntryId !== null;
+
+    if (!isEditing && !password) {
+        showDashboardMessage("Password is required for new entries.");
+        return;
+    }
 
     showDashboardMessage(
         isEditing

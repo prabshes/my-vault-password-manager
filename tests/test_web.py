@@ -712,3 +712,51 @@ def test_generate_password_endpoint_rejects_invalid_length(tmp_path):
     data = response.get_json()
 
     assert data["success"] is False
+
+
+def test_update_entry_endpoint_keeps_existing_password_when_password_is_blank(tmp_path):
+    vault_path = tmp_path / "vault.dat"
+    master_password = "correct-horse-test"
+
+    app = create_app(vault_path)
+    app.config["TESTING"] = True
+
+    vault_manager = app.extensions["vault_manager"]
+    vault_manager.create_vault(master_password)
+
+    entry = vault_manager.add_password(
+        title="Example",
+        website="https://example.com",
+        username="test-user",
+        password="original-password",
+        notes="Old notes",
+        favorite=False,
+    )
+
+    client = app.test_client()
+
+    response = client.put(
+        f"/api/vault/entries/{entry.id}",
+        json={
+            "title": "Updated Example",
+            "website": "https://example.com",
+            "username": "test-user",
+            "password": "",
+            "notes": "Updated notes",
+            "favorite": True,
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.is_json is True
+
+    data = response.get_json()
+
+    assert data["success"] is True
+    assert data["entry"]["title"] == "Updated Example"
+    assert data["entry"]["notes"] == "Updated notes"
+    assert data["entry"]["favorite"] is True
+
+    updated_entry = vault_manager.vault.get_entry(entry.id)
+
+    assert updated_entry.password == "original-password"
