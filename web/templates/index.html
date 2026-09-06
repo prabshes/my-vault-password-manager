@@ -91,9 +91,10 @@
                 <input id="entry-username" name="username" type="text">
 
                 <label for="entry-password">Password</label>
-                <input id="entry-password" name="password" type="password"  autocomplete="new-password">
-                <button id="generate-password-button" type="button">Generate Password</button>
-
+                <div class="password-input-row">
+                    <input id="entry-password" name="password" type="password"  autocomplete="new-password">
+                    <button id="generate-password-button" type="button">Generate Password</button>
+                </div>
                 <label for="entry-notes">Notes</label>
                 <textarea id="entry-notes" name="notes"></textarea>
 
@@ -102,7 +103,7 @@
                     Favorite
                 </label>
 
-                <div>
+                <div class="form-actions">
                     <button type="submit">
                         Save Password
                     </button>

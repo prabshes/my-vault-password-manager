@@ -75,3 +75,284 @@ button:hover {
 [hidden] {
     display: none;
 }
+
+/* --- Dashboard polish --- */
+
+.dashboard {
+    width: min(1100px, 94vw);
+    margin: 32px auto;
+}
+
+.dashboard-header,
+.dashboard-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.dashboard-header {
+    margin-bottom: 24px;
+}
+
+.dashboard-toolbar {
+    margin-bottom: 20px;
+}
+
+.dashboard-toolbar input[type="search"] {
+    flex: 1;
+    min-width: 0;
+}
+
+.entry-list {
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fit,
+        minmax(280px, 1fr)
+    );
+    gap: 18px;
+}
+
+.entry-card {
+    background: #ffffff;
+    border: 1px solid #d9dee7;
+    border-radius: 12px;
+    padding: 18px;
+    box-shadow:
+        0 4px 14px rgba(0, 0, 0, 0.05);
+}
+
+.entry-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.entry-card h2 {
+    margin: 0;
+    font-size: 1.15rem;
+}
+
+.favorite-badge {
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.entry-label {
+    display: block;
+    margin-top: 12px;
+    margin-bottom: 4px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    opacity: 0.7;
+}
+
+.entry-website,
+.entry-username,
+.entry-notes {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.entry-password-area {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.entry-password {
+    min-width: 100px;
+    font-family: monospace;
+}
+
+.entry-card button {
+    min-height: 38px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+#add-entry-button,
+#add-entry-form button[type="submit"] {
+    font-weight: 700;
+}
+
+.entry-card button:last-of-type {
+    margin-top: 10px;
+}
+
+/* Make Delete visually destructive */
+.entry-card button[aria-label^="Delete"] {
+    border-color: #b42318;
+    color: #b42318;
+}
+
+/* Keyboard focus */
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+    outline: 3px solid #2563eb;
+    outline-offset: 2px;
+}
+
+/* Responsive toolbar */
+@media (max-width: 700px) {
+    .dashboard-header,
+    .dashboard-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .dashboard-toolbar input[type="search"] {
+        width: 100%;
+    }
+
+    .entry-password-area {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .entry-password {
+        margin-bottom: 4px;
+    }
+}
+
+/* --- Add / Edit form polish --- */
+
+#add-entry-form {
+    margin: 24px 0;
+    padding: 20px;
+    background: #f8fafc;
+    border: 1px solid #d9dee7;
+    border-radius: 12px;
+}
+
+#add-entry-form h2 {
+    margin-top: 0;
+    margin-bottom: 18px;
+}
+
+#add-entry-form label {
+    display: block;
+    margin-top: 14px;
+    margin-bottom: 6px;
+    font-weight: 600;
+}
+
+#add-entry-form input[type="text"],
+#add-entry-form input[type="url"],
+#add-entry-form input[type="password"],
+#add-entry-form textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font: inherit;
+}
+
+#add-entry-form textarea {
+    min-height: 90px;
+    resize: vertical;
+}
+
+.password-input-row {
+    display: flex;
+    gap: 10px;
+    align-items: stretch;
+}
+
+.password-input-row input {
+    flex: 1;
+}
+
+.password-input-row button {
+    white-space: nowrap;
+}
+
+.form-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.form-actions button {
+    min-height: 40px;
+    padding: 9px 16px;
+    border-radius: 8px;
+}
+
+@media (max-width: 700px) {
+    .password-input-row,
+    .form-actions {
+        flex-direction: column;
+    }
+
+    .password-input-row button,
+    .form-actions button {
+        width: 100%;
+    }
+}
+
+
+/* --- Status message polish --- */
+
+#status-message,
+#dashboard-message {
+    margin: 14px 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #eef4ff;
+    border: 1px solid #c7d7f5;
+}
+
+#status-message[hidden],
+#dashboard-message[hidden] {
+    display: none;
+}
+
+/* --- Dashboard header / toolbar polish --- */
+
+.dashboard-header {
+    padding-bottom: 16px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.dashboard-header h1 {
+    margin: 0;
+}
+
+.dashboard-header .subtitle {
+    margin-top: 4px;
+    margin-bottom: 0;
+}
+
+#lock-vault-button {
+    min-height: 40px;
+    padding: 9px 14px;
+    border-radius: 8px;
+}
+
+.dashboard-toolbar {
+    margin-top: 18px;
+}
+
+#entry-search {
+    min-height: 42px;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font: inherit;
+}
+
+#add-entry-button {
+    min-height: 42px;
+    padding: 10px 16px;
+    border-radius: 8px;
+}
