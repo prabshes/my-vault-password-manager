@@ -318,7 +318,8 @@ function createEntryCard(entry) {
     const copyButton = document.createElement("button");
     copyButton.setAttribute("aria-label", `Copy password for ${entry.title}`);
     copyButton.type = "button";
-    copyButton.textContent = "Copy Password";
+    copyButton.innerHTML = '<i data-lucide="copy"></i>';
+    copyButton.className = "icon-button";
 
     copyButton.addEventListener("click", async () => {
         try {
@@ -365,48 +366,70 @@ function createEntryCard(entry) {
         "aria-label", `Reveal password for ${entry.title}`
     );
     revealButton.type = "button";
-    revealButton.textContent = "Reveal Password";
+    revealButton.innerHTML = '<i data-lucide="eye"></i>';
+    revealButton.className = "icon-button";
 
     revealButton.addEventListener("click", async () => {
-        if (passwordValue.dataset.revealed === "true") {
-            passwordValue.textContent = "••••••••";
-            passwordValue.dataset.revealed = "false";
-            revealButton.textContent = "Reveal Password";
-            return;
-        }
+    if (passwordValue.dataset.revealed === "true") {
+        passwordValue.textContent = "••••••••";
+        passwordValue.dataset.revealed = "false";
 
-        revealButton.disabled = true;
-        revealButton.textContent = "Loading...";
+        revealButton.innerHTML =
+            '<i data-lucide="eye"></i>';
 
-        try {
-            const response = await fetch(
-                `/api/vault/entries/${entry.id}/password`
+        lucide.createIcons();
+        return;
+    }
+
+    revealButton.disabled = true;
+
+    revealButton.innerHTML =
+        '<i data-lucide="loader-circle"></i>';
+
+    lucide.createIcons();
+
+    try {
+        const response = await fetch(
+            `/api/vault/entries/${entry.id}/password`
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.error || "Unable to load password."
             );
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(data.error || "Unable to load password.");
-            }
-
-            passwordValue.textContent = data.password;
-            passwordValue.dataset.revealed = "true";
-            revealButton.textContent = "Hide Password";
-        } catch (error) {
-            dashboardMessage.hidden = false;
-            dashboardMessage.textContent = error.message;
-            revealButton.textContent = "Reveal Password";
-        } finally {
-            revealButton.disabled = false;
         }
-    });
+
+        passwordValue.textContent = data.password;
+        passwordValue.dataset.revealed = "true";
+
+        revealButton.innerHTML =
+            '<i data-lucide="eye-off"></i>';
+
+        lucide.createIcons();
+
+    } catch (error) {
+        dashboardMessage.hidden = false;
+        dashboardMessage.textContent = error.message;
+
+        revealButton.innerHTML =
+            '<i data-lucide="eye"></i>';
+
+        lucide.createIcons();
+
+    } finally {
+        revealButton.disabled = false;
+    }
+});
 
     const editButton = document.createElement("button");
     editButton.setAttribute(
         "aria-label", `Edit password entry for ${entry.title}`
     );
     editButton.type = "button";
-    editButton.textContent = "Edit";
+    editButton.innerHTML = '<i data-lucide="square-pen"></i>';
+    editButton.className = "icon-button";
 
     editButton.addEventListener("click", () => {
         showEditEntryForm(entry);
@@ -417,7 +440,8 @@ function createEntryCard(entry) {
         "aria-label", `Delete password entry for ${entry.title}`
     );
     deleteButton.type = "button";
-    deleteButton.textContent = "Delete";
+    deleteButton.innerHTML = '<i data-lucide="trash-2"></i>';
+    deleteButton.className = "icon-button delete-icon-button";
 
     deleteButton.addEventListener("click", async () => {
         const confirmed = window.confirm(
@@ -493,6 +517,7 @@ function renderEntries(entries) {
     for (const entry of entries) {
         entryList.appendChild(createEntryCard(entry));
     }
+    lucide.createIcons();
 }
 
 
