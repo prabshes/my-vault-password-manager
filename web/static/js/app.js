@@ -317,9 +317,11 @@ function createEntryCard(entry) {
 
     const copyButton = document.createElement("button");
     copyButton.setAttribute("aria-label", `Copy password for ${entry.title}`);
+    copyButton.title = "Copy";
     copyButton.type = "button";
     copyButton.innerHTML = '<i data-lucide="copy"></i>';
     copyButton.className = "icon-button";
+    
 
     copyButton.addEventListener("click", async () => {
         try {
@@ -345,11 +347,12 @@ function createEntryCard(entry) {
                 }
             }, 30000);
 
-            copyButton.textContent = "Copied";
+            
+            showDashboardMessage("Password copied.");
 
             setTimeout(() => {
-                copyButton.textContent = "Copy Password";
-            }, 1500);
+              clearDashboardMessage();
+            }, 2000);
         } catch (error) {
             dashboardMessage.hidden = false;
             dashboardMessage.textContent = error.message;
@@ -365,6 +368,7 @@ function createEntryCard(entry) {
     revealButton.setAttribute(
         "aria-label", `Reveal password for ${entry.title}`
     );
+    revealButton.title = "Reveal";
     revealButton.type = "button";
     revealButton.innerHTML = '<i data-lucide="eye"></i>';
     revealButton.className = "icon-button";
@@ -376,6 +380,8 @@ function createEntryCard(entry) {
 
         revealButton.innerHTML =
             '<i data-lucide="eye"></i>';
+            
+        revealButton.title="Reveal";
 
         lucide.createIcons();
         return;
@@ -406,6 +412,7 @@ function createEntryCard(entry) {
 
         revealButton.innerHTML =
             '<i data-lucide="eye-off"></i>';
+        revealButton.title="Hide";
 
         lucide.createIcons();
 
@@ -415,7 +422,8 @@ function createEntryCard(entry) {
 
         revealButton.innerHTML =
             '<i data-lucide="eye"></i>';
-
+        
+        revealButton.title="Reveal";
         lucide.createIcons();
 
     } finally {
@@ -427,6 +435,7 @@ function createEntryCard(entry) {
     editButton.setAttribute(
         "aria-label", `Edit password entry for ${entry.title}`
     );
+    editButton.title = "Edit";
     editButton.type = "button";
     editButton.innerHTML = '<i data-lucide="square-pen"></i>';
     editButton.className = "icon-button";
@@ -439,6 +448,7 @@ function createEntryCard(entry) {
     deleteButton.setAttribute(
         "aria-label", `Delete password entry for ${entry.title}`
     );
+    deleteButton.title = "Delete";
     deleteButton.type = "button";
     deleteButton.innerHTML = '<i data-lucide="trash-2"></i>';
     deleteButton.className = "icon-button delete-icon-button";
