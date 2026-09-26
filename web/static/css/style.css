@@ -529,3 +529,24 @@ textarea:focus-visible {
         min-height: 260px;
     }
 }
+
+
+.service-icon {
+    position: absolute;
+    top: 20px;
+    left: 18px;
+    width: 42px;
+    height: 42px;
+    object-fit: contain;
+}
+
+.service-icon-default {
+    display: grid;
+    place-items: center;
+    color: #555b61;
+}
+
+.service-icon-default svg {
+    width: 36px;
+    height: 36px;
+}

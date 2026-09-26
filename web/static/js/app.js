@@ -21,6 +21,44 @@ const generatePasswordButton = document.querySelector("#generate-password-button
 let editingEntryId = null;
 let loadedEntries = [];
 
+function getServiceIcon(website) {
+    const value = (website || "").toLowerCase();
+
+    if (value.includes("github.com")) {
+        return "/static/icons/github.svg";
+    }
+
+    if (value.includes("google.com")) {
+        return "/static/icons/google.svg";
+    }
+
+    if (value.includes("facebook.com")) {
+        return "/static/icons/facebook.svg";
+    }
+
+    if (value.includes("instagram.com")) {
+        return "/static/icons/instagram.svg";
+    }
+
+    if (value.includes("netflix.com")) {
+        return "/static/icons/netflix.svg";
+    }
+
+    if (value.includes("spotify.com")) {
+        return "/static/icons/spotify.svg";
+    }
+
+    if (value.includes("tiktok.com")) {
+        return "/static/icons/tiktok.svg";
+    }
+
+    if (value.includes("x.com") || value.includes("twitter.com")) {
+        return "/static/icons/x.svg";
+    }
+
+    return "default";
+}
+
 
 function showDashboardMessage(message) {
     dashboardMessage.hidden = false;
@@ -272,6 +310,21 @@ function createEntryCard(entry) {
 
     const title = document.createElement("h2");
     title.textContent = entry.title || "Untitled";
+
+    const iconPath = getServiceIcon(entry.website);
+
+if (iconPath === "default") {
+    const serviceIcon = document.createElement("div");
+    serviceIcon.className = "service-icon service-icon-default";
+    serviceIcon.innerHTML = '<i data-lucide="globe"></i>';
+    card.appendChild(serviceIcon);
+} else {
+    const serviceIcon = document.createElement("img");
+    serviceIcon.className = "service-icon";
+    serviceIcon.src = iconPath;
+    serviceIcon.alt = "";
+    card.appendChild(serviceIcon);
+}
 
     heading.appendChild(title);
 
