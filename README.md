@@ -488,7 +488,9 @@ After unlocking, the vault menu provides operations for:
 
 Activate the virtual environment.
 
-Then run:
+### Development Server
+
+For local development and testing, run:
 
 ```bash
 python -m flask --app web:create_app run --host=0.0.0.0 --port=5000
@@ -515,15 +517,34 @@ http://192.168.x.x:5000
 
 `127.0.0.1` refers to the machine on which the browser itself is running.
 
-### Development Server Warning
-
-The Flask command above starts Flask's development server.
-
-It is suitable for local development and testing.
+The Flask development server is suitable for local development and testing only.
 
 It should not be exposed directly to the public internet.
 
-A production WSGI server will be configured separately before any production-style deployment.
+### Gunicorn Server
+
+For a production-style WSGI server, run:
+
+```bash
+gunicorn -c gunicorn.conf.py 'web:create_app()'
+```
+
+The current Gunicorn configuration uses:
+
+```text
+Bind: 0.0.0.0:5000
+Workers: 1
+Worker type: sync
+Timeout: 30 seconds
+```
+
+One worker is currently used because My Vault stores the active `VaultManager` in application memory.
+
+Using multiple Gunicorn worker processes would create separate in-memory vault states for each worker.
+
+Gunicorn improves the server setup but does not provide HTTPS by itself.
+
+HTTPS and a reverse proxy should be configured separately before exposing My Vault beyond a trusted local network.
 
 ---
 
