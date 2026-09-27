@@ -4,18 +4,31 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>My Vault</title>
 
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    >
 </head>
 
 <body>
     <main class="vault-container">
+
         <section id="startup-card" class="vault-card">
             <h1>My Vault</h1>
-            <p class="subtitle">Local encrypted password manager</p>
 
-            <div id="status-message" role="status" aria-live="polite" aria-atomic="true">
+            <p class="subtitle">
+                Local encrypted password manager
+            </p>
+
+            <div
+                id="status-message"
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+            >
                 Checking vault status...
             </div>
 
@@ -26,13 +39,25 @@
                     Master password
                 </label>
 
-                <input id="create-password" name="password" type="password" minlength="12" required>
+                <input
+                    id="create-password"
+                    name="password"
+                    type="password"
+                    minlength="12"
+                    required
+                >
 
                 <label for="confirm-password">
                     Confirm master password
                 </label>
 
-                <input id="confirm-password" name="confirm_password" type="password" minlength="12" required>
+                <input
+                    id="confirm-password"
+                    name="confirm_password"
+                    type="password"
+                    minlength="12"
+                    required
+                >
 
                 <button type="submit">
                     Create Vault
@@ -46,7 +71,13 @@
                     Master password
                 </label>
 
-                <input id="unlock-password" name="password" type="password" required autocomplete="current-password">
+                <input
+                    id="unlock-password"
+                    name="password"
+                    type="password"
+                    required
+                    autocomplete="current-password"
+                >
 
                 <button type="submit">
                     Unlock Vault
@@ -54,81 +85,172 @@
             </form>
         </section>
 
+
         <section id="vault-dashboard" class="dashboard" hidden>
+
             <header class="dashboard-header">
                 <div>
                     <h1>My Vault</h1>
-                    <p class="subtitle">Your encrypted password entries</p>
+
+                    <p class="subtitle">
+                        Your encrypted password entries
+                    </p>
                 </div>
 
-                <button id="lock-vault-button" type="button">
+                <button
+                    id="lock-vault-button"
+                    type="button"
+                >
                     Lock Vault
                 </button>
             </header>
 
+
             <div class="dashboard-toolbar">
-                <label class="visually-hidden" for="entry-search">
+                <label
+                    class="visually-hidden"
+                    for="entry-search"
+                >
                     Search password entries
                 </label>
 
-                <input id="entry-search" type="search" placeholder="Search entries..." autocomplete="off">
+                <input
+                    id="entry-search"
+                    type="search"
+                    placeholder="Search entries..."
+                    autocomplete="off"
+                >
 
-                <button id="add-entry-button" type="button">
+                <button
+                    id="add-entry-button"
+                    type="button"
+                >
                     Add Password
                 </button>
             </div>
 
+
             <form id="add-entry-form" hidden>
                 <h2>Add Password</h2>
 
-                <label for="entry-title">Title</label>
-                <input id="entry-title" name="title" type="text">
+                <label for="entry-title">
+                    Title
+                </label>
 
-                <label for="entry-website">Website</label>
-                <input id="entry-website" name="website" type="url">
+                <input
+                    id="entry-title"
+                    name="title"
+                    type="text"
+                >
 
-                <label for="entry-username">Username</label>
-                <input id="entry-username" name="username" type="text">
 
-                <label for="entry-password">Password</label>
+                <label for="entry-website">
+                    Website
+                </label>
+
+                <input
+                    id="entry-website"
+                    name="website"
+                    type="url"
+                >
+
+
+                <label for="entry-username">
+                    Username
+                </label>
+
+                <input
+                    id="entry-username"
+                    name="username"
+                    type="text"
+                >
+
+
+                <label for="entry-password">
+                    Password
+                </label>
+
                 <div class="password-input-row">
-                    <input id="entry-password" name="password" type="password"  autocomplete="new-password">
-                    <button id="generate-password-button" type="button">Generate Password</button>
+                    <input
+                        id="entry-password"
+                        name="password"
+                        type="password"
+                        autocomplete="new-password"
+                    >
+
+                    <button
+                        id="generate-password-button"
+                        type="button"
+                    >
+                        Generate Password
+                    </button>
                 </div>
-                <label for="entry-notes">Notes</label>
-                <textarea id="entry-notes" name="notes"></textarea>
+
+
+                <label for="entry-notes">
+                    Notes
+                </label>
+
+                <textarea
+                    id="entry-notes"
+                    name="notes"
+                ></textarea>
+
 
                 <label>
-                    <input id="entry-favorite" name="favorite" type="checkbox">
+                    <input
+                        id="entry-favorite"
+                        name="favorite"
+                        type="checkbox"
+                    >
                     Favorite
                 </label>
+
 
                 <div class="form-actions">
                     <button type="submit">
                         Save Password
                     </button>
 
-                    <button id="cancel-add-entry-button" type="button">
+                    <button
+                        id="cancel-add-entry-button"
+                        type="button"
+                    >
                         Cancel
                     </button>
                 </div>
             </form>
 
-            <div id="dashboard-message" role="status" aria-live="polite" aria-atomic="true">
+
+            <div
+                id="dashboard-message"
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+            >
                 Loading password entries...
             </div>
 
-            <div id="entry-list" class="entry-list"></div>
+
+            <div
+                id="entry-list"
+                class="entry-list"
+            ></div>
+
 
             <div id="empty-vault-message" hidden>
                 <h2>Your vault is empty</h2>
-                <p>Add your first password entry to get started.</p>
+
+                <p>
+                    Add your first password entry to get started.
+                </p>
             </div>
+
         </section>
     </main>
-     
-    <script src="{{ url_for('static', filename='js/lucide.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+
+<script src="{{ url_for('static', filename='js/lucide.js') }}"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 
 </html>
