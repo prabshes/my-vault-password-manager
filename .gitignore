@@ -20,3 +20,10 @@ Thumbs.db
 
 # Local Vault Data (never commit real secrets)
 data/vault.dat
+
+
+# Environment / Secrets
+.env
+.env.*
+*.pem
+*.key
