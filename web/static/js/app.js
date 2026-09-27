@@ -104,6 +104,8 @@ function hideAddEntryForm() {
     addEntryForm.hidden = true;
     addEntryForm.reset();
 
+    clearDashboardMessage();
+
     addEntryButton.focus();
 }
 

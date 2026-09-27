@@ -550,3 +550,13 @@ textarea:focus-visible {
     width: 36px;
     height: 36px;
 }
+
+.password-input-row button {
+    min-height: 40px;
+    padding: 9px 14px;
+    border: 0;
+    border-radius: 8px;
+    background: #e5e7eb;
+    color: #111827;
+    font-weight: 600;
+}
