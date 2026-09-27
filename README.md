@@ -532,19 +532,53 @@ gunicorn -c gunicorn.conf.py 'web:create_app()'
 The current Gunicorn configuration uses:
 
 ```text
-Bind: 0.0.0.0:5000
+Bind: 127.0.0.1:5000
 Workers: 1
 Worker type: sync
 Timeout: 30 seconds
 ```
 
+Gunicorn is bound only to the local loopback interface so it is not directly exposed to the LAN.
+
 One worker is currently used because My Vault stores the active `VaultManager` in application memory.
 
 Using multiple Gunicorn worker processes would create separate in-memory vault states for each worker.
 
-Gunicorn improves the server setup but does not provide HTTPS by itself.
+### Nginx HTTPS Reverse Proxy
 
-HTTPS and a reverse proxy should be configured separately before exposing My Vault beyond a trusted local network.
+Nginx is configured as a reverse proxy in front of Gunicorn.
+
+Current local HTTPS access:
+
+```text
+https://SERVER-IP:8443
+```
+
+For example:
+
+```text
+https://192.168.x.x:8443
+```
+
+The request flow is:
+
+```text
+Browser
+   ↓ HTTPS
+Nginx :8443
+   ↓ HTTP
+127.0.0.1:5000
+   ↓
+Gunicorn
+   ↓
+My Vault
+```
+
+A locally generated certificate authority is used for the HTTPS certificate.
+
+The CA certificate must be trusted on each client device that accesses My Vault.
+
+Do not distribute or expose the CA private key or the server private key.
 
 ---
 
