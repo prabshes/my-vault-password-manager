@@ -582,6 +582,66 @@ Do not distribute or expose the CA private key or the server private key.
 
 ---
 
+### systemd Service
+
+My Vault can run as a systemd service so Gunicorn starts automatically at boot and does not depend on an open terminal session.
+
+The service file is:
+
+```text
+/etc/systemd/system/my-vault.service
+```
+
+Useful service commands:
+
+```bash
+sudo systemctl start my-vault
+sudo systemctl stop my-vault
+sudo systemctl restart my-vault
+sudo systemctl status my-vault
+```
+
+Enable automatic startup at boot:
+
+```bash
+sudo systemctl enable my-vault
+```
+
+Check whether the service is enabled:
+
+```bash
+systemctl is-enabled my-vault
+```
+
+Check whether the service is currently running:
+
+```bash
+systemctl is-active my-vault
+```
+
+Expected status:
+
+```text
+enabled
+active
+```
+
+Gunicorn continues to listen only on:
+
+```text
+127.0.0.1:5000
+```
+
+Nginx connects to Gunicorn locally and provides HTTPS access to My Vault.
+
+After changing the systemd service file, reload systemd with:
+
+```bash
+sudo systemctl daemon-reload
+```
+
+---
+
 ## Clipboard Note
 
 Browser clipboard functionality depends on browser security rules.
