@@ -4,12 +4,18 @@ from flask import (
     jsonify,
     render_template,
     request,
+    session,
 )
-
 from core.exceptions import EntryNotFoundError, VaultLockedError
 from core.exceptions import VaultLockedError
 
 web_blueprint = Blueprint("web", __name__)
+
+
+def _session_is_authenticated() -> bool:
+    """Return True only when this browser session is authenticated."""
+
+    return bool(session.get("authenticated", False))
 
 
 @web_blueprint.get("/")
@@ -28,7 +34,8 @@ def vault_status():
     return jsonify(
         {
             "vault_exists": vault_manager.vault_exists(),
-            "is_unlocked": vault_manager.is_unlocked,
+            "is_unlocked": vault_manager.is_unlocked
+            and session.get("authenticated", False),
         }
     )
 
@@ -55,6 +62,9 @@ def unlock_vault():
 
     try:
         vault_manager.unlock(password)
+        session.clear()
+        session["authenticated"] = True
+        session.permanent = True
     except FileNotFoundError:
         return (
             jsonify(
@@ -90,9 +100,7 @@ def list_vault_entries():
 
     vault_manager = current_app.extensions["vault_manager"]
 
-    try:
-        password_entries = vault_manager.list_passwords()
-    except VaultLockedError:
+    if not vault_manager.is_unlocked:
         return (
             jsonify(
                 {
@@ -102,6 +110,19 @@ def list_vault_entries():
             ),
             423,
         )
+
+    if not _session_is_authenticated():
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "The vault session is locked.",
+                }
+            ),
+            423,
+        )
+
+    password_entries = vault_manager.list_passwords()
 
     entries = [
         {
@@ -132,6 +153,7 @@ def lock_vault():
 
     vault_manager = current_app.extensions["vault_manager"]
     vault_manager.lock()
+    session.clear()
 
     return jsonify(
         {
@@ -167,16 +189,7 @@ def create_vault_entry():
 
     vault_manager = current_app.extensions["vault_manager"]
 
-    try:
-        entry = vault_manager.add_password(
-            title=title,
-            website=website,
-            username=username,
-            password=password,
-            notes=notes,
-            favorite=bool(favorite),
-        )
-    except VaultLockedError:
+    if not vault_manager.is_unlocked:
         return (
             jsonify(
                 {
@@ -186,6 +199,26 @@ def create_vault_entry():
             ),
             423,
         )
+
+    if not _session_is_authenticated():
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "The vault session is locked.",
+                }
+            ),
+            423,
+        )
+
+    entry = vault_manager.add_password(
+        title=title,
+        website=website,
+        username=username,
+        password=password,
+        notes=notes,
+        favorite=bool(favorite),
+    )
 
     return (
         jsonify(
@@ -213,9 +246,7 @@ def get_entry_password(entry_id):
 
     vault_manager = current_app.extensions["vault_manager"]
 
-    try:
-        entry = vault_manager.vault.get_entry(entry_id)
-    except VaultLockedError:
+    if not vault_manager.is_unlocked:
         return (
             jsonify(
                 {
@@ -225,6 +256,21 @@ def get_entry_password(entry_id):
             ),
             423,
         )
+
+    if not _session_is_authenticated():
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "The vault session is locked.",
+                }
+            ),
+            423,
+        )
+
+    try:
+        entry = vault_manager.vault.get_entry(entry_id)
+
     except EntryNotFoundError:
         return (
             jsonify(
@@ -258,6 +304,28 @@ def update_vault_entry(entry_id):
     favorite = request_data.get("favorite", False)
 
     vault_manager = current_app.extensions["vault_manager"]
+
+    if not vault_manager.is_unlocked:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "The vault is locked.",
+                }
+            ),
+            423,
+        )
+
+    if not _session_is_authenticated():
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "The vault session is locked.",
+                }
+            ),
+            423,
+        )
 
     try:
         existing_entry = vault_manager.vault.get_entry(entry_id)
@@ -339,6 +407,28 @@ def delete_vault_entry(entry_id):
 
     vault_manager = current_app.extensions["vault_manager"]
 
+    if not vault_manager.is_unlocked:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "The vault is locked.",
+                }
+            ),
+            423,
+        )
+
+    if not _session_is_authenticated():
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "The vault session is locked.",
+                }
+            ),
+            423,
+        )
+
     try:
         vault_manager.delete_password(entry_id)
     except VaultLockedError:
@@ -415,6 +505,10 @@ def create_vault():
 
     try:
         vault_manager.create_vault(password)
+
+        session.clear()
+        session["authenticated"] = True
+        session.permanent = True
     except ValueError as error:
         return (
             jsonify(

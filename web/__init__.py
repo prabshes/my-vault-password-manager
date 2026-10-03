@@ -6,10 +6,23 @@ from core.constants import DEFAULT_VAULT_PATH
 from core.manager import VaultManager
 
 
+import secrets
+from datetime import timedelta
+
+
 def create_app(vault_path: str | Path = DEFAULT_VAULT_PATH) -> Flask:
     """Create and configure the My Vault web application."""
 
     app = Flask(__name__)
+
+    app.config.update(
+        SECRET_KEY=secrets.token_hex(32),
+        SESSION_COOKIE_SECURE=True,
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Strict",
+        SESSION_COOKIE_NAME="my_vault_session",
+        PERMANENT_SESSION_LIFETIME=timedelta(minutes=10),
+    )
 
     app.extensions["vault_manager"] = VaultManager(vault_path)
 

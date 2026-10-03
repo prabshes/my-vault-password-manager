@@ -125,6 +125,28 @@ def test_entries_endpoint_rejects_access_while_vault_is_locked(tmp_path):
     assert data["error"] == "The vault is locked."
 
 
+def test_entries_endpoint_rejects_unauthenticated_browser_session(tmp_path):
+    vault_path = tmp_path / "vault.dat"
+    master_password = "correct-horse-test"
+
+    app = create_app(vault_path)
+    app.config["TESTING"] = True
+
+    vault_manager = app.extensions["vault_manager"]
+    vault_manager.create_vault(master_password)
+
+    client = app.test_client()
+    response = client.get("/api/vault/entries")
+
+    assert response.status_code == 423
+    assert response.is_json is True
+
+    data = response.get_json()
+
+    assert data["success"] is False
+    assert data["error"] == "The vault session is locked."
+
+
 def test_entries_endpoint_returns_password_metadata_when_unlocked(tmp_path):
     vault_path = tmp_path / "vault.dat"
     master_password = "correct-horse-test"
@@ -154,6 +176,14 @@ def test_entries_endpoint_returns_password_metadata_when_unlocked(tmp_path):
     )
 
     client = app.test_client()
+
+    unlock_response = client.post(
+        "/api/vault/unlock",
+        json={"password": master_password},
+    )
+
+    assert unlock_response.status_code == 200
+
     response = client.get("/api/vault/entries")
 
     assert response.status_code == 200
@@ -223,6 +253,12 @@ def test_create_entry_endpoint_adds_password_when_unlocked(tmp_path):
     vault_manager.create_vault(master_password)
 
     client = app.test_client()
+    unlock_response = client.post(
+        "/api/vault/unlock",
+        json={"password": master_password},
+    )
+
+    assert unlock_response.status_code == 200
 
     response = client.post(
         "/api/vault/entries",
@@ -308,6 +344,13 @@ def test_password_endpoint_returns_password_for_unlocked_entry(tmp_path):
 
     client = app.test_client()
 
+    unlock_response = client.post(
+        "/api/vault/unlock",
+        json={"password": master_password},
+    )
+
+    assert unlock_response.status_code == 200
+
     response = client.get(f"/api/vault/entries/{entry.id}/password")
 
     assert response.status_code == 200
@@ -363,6 +406,13 @@ def test_password_endpoint_returns_404_for_unknown_entry(tmp_path):
 
     client = app.test_client()
 
+    unlock_response = client.post(
+        "/api/vault/unlock",
+        json={"password": master_password},
+    )
+
+    assert unlock_response.status_code == 200
+
     response = client.get("/api/vault/entries/not-a-real-entry/password")
 
     assert response.status_code == 404
@@ -394,6 +444,13 @@ def test_update_entry_endpoint_updates_password_entry_when_unlocked(tmp_path):
     )
 
     client = app.test_client()
+
+    unlock_response = client.post(
+        "/api/vault/unlock",
+        json={"password": master_password},
+    )
+
+    assert unlock_response.status_code == 200
 
     response = client.put(
         f"/api/vault/entries/{entry.id}",
@@ -478,6 +535,13 @@ def test_update_entry_endpoint_returns_404_for_unknown_entry(tmp_path):
 
     client = app.test_client()
 
+    unlock_response = client.post(
+        "/api/vault/unlock",
+        json={"password": master_password},
+    )
+
+    assert unlock_response.status_code == 200
+
     response = client.put(
         "/api/vault/entries/not-a-real-entry",
         json={
@@ -516,6 +580,13 @@ def test_delete_entry_endpoint_deletes_password_entry_when_unlocked(tmp_path):
     )
 
     client = app.test_client()
+
+    unlock_response = client.post(
+        "/api/vault/unlock",
+        json={"password": master_password},
+    )
+
+    assert unlock_response.status_code == 200
 
     response = client.delete(f"/api/vault/entries/{entry.id}")
 
@@ -571,6 +642,13 @@ def test_delete_entry_endpoint_returns_404_for_unknown_entry(tmp_path):
     vault_manager.create_vault(master_password)
 
     client = app.test_client()
+
+    unlock_response = client.post(
+        "/api/vault/unlock",
+        json={"password": master_password},
+    )
+
+    assert unlock_response.status_code == 200
 
     response = client.delete("/api/vault/entries/not-a-real-entry")
 
@@ -734,6 +812,13 @@ def test_update_entry_endpoint_keeps_existing_password_when_password_is_blank(tm
     )
 
     client = app.test_client()
+
+    unlock_response = client.post(
+        "/api/vault/unlock",
+        json={"password": master_password},
+    )
+
+    assert unlock_response.status_code == 200
 
     response = client.put(
         f"/api/vault/entries/{entry.id}",
