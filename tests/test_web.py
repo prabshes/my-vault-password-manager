@@ -147,6 +147,56 @@ def test_entries_endpoint_rejects_unauthenticated_browser_session(tmp_path):
     assert data["error"] == "The vault session is locked."
 
 
+def test_second_browser_unlock_invalidates_first_browser_session(tmp_path):
+    vault_path = tmp_path / "vault.dat"
+    master_password = "correct-horse-test"
+
+    app = create_app(vault_path)
+    app.config["TESTING"] = True
+
+    vault_manager = app.extensions["vault_manager"]
+    vault_manager.create_vault(master_password)
+    vault_manager.lock()
+
+    client_a = app.test_client()
+    client_b = app.test_client()
+
+    # Browser A unlocks first.
+    response_a = client_a.post(
+        "/api/vault/unlock",
+        json={"password": master_password},
+    )
+
+    assert response_a.status_code == 200
+
+    # Browser A can access the vault.
+    entries_a = client_a.get("/api/vault/entries")
+    assert entries_a.status_code == 200
+
+    # Browser B unlocks and becomes the active session.
+    response_b = client_b.post(
+        "/api/vault/unlock",
+        json={"password": master_password},
+    )
+
+    assert response_b.status_code == 200
+
+    # Browser B can access the vault.
+    entries_b = client_b.get("/api/vault/entries")
+    assert entries_b.status_code == 200
+
+    # Browser A should now be rejected.
+    old_session_response = client_a.get("/api/vault/entries")
+
+    assert old_session_response.status_code == 423
+    assert old_session_response.is_json is True
+
+    data = old_session_response.get_json()
+
+    assert data["success"] is False
+    assert data["error"] == "The vault session is locked."
+
+
 def test_entries_endpoint_returns_password_metadata_when_unlocked(tmp_path):
     vault_path = tmp_path / "vault.dat"
     master_password = "correct-horse-test"

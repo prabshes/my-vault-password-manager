@@ -7,9 +7,9 @@ from flask import (
     session,
 )
 
+import secrets
 from time import time
 from core.exceptions import EntryNotFoundError, VaultLockedError
-from core.exceptions import VaultLockedError
 
 web_blueprint = Blueprint("web", __name__)
 
@@ -23,6 +23,13 @@ def _session_is_authenticated() -> bool:
     if not session.get("authenticated", False):
         return False
 
+    session_id = session.get("session_id")
+    active_session_id = current_app.extensions.get("active_session_id")
+
+    if not session_id or session_id != active_session_id:
+        session.clear()
+        return False
+
     last_activity = session.get("last_activity")
 
     if last_activity is None:
@@ -34,6 +41,7 @@ def _session_is_authenticated() -> bool:
     if current_time - last_activity > SESSION_TIMEOUT_SECONDS:
         vault_manager = current_app.extensions["vault_manager"]
         vault_manager.lock()
+        current_app.extensions["active_session_id"] = None
         session.clear()
         return False
 
@@ -85,10 +93,16 @@ def unlock_vault():
 
     try:
         vault_manager.unlock(password)
+
+        session_id = secrets.token_urlsafe(32)
+
         session.clear()
         session["authenticated"] = True
+        session["session_id"] = session_id
         session["last_activity"] = time()
         session.permanent = True
+
+        current_app.extensions["active_session_id"] = session_id
     except FileNotFoundError:
         return (
             jsonify(
@@ -177,6 +191,7 @@ def lock_vault():
 
     vault_manager = current_app.extensions["vault_manager"]
     vault_manager.lock()
+    current_app.extensions["active_session_id"] = None
     session.clear()
 
     return jsonify(
