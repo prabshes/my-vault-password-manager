@@ -6,16 +6,40 @@ from flask import (
     request,
     session,
 )
+
+from time import time
 from core.exceptions import EntryNotFoundError, VaultLockedError
 from core.exceptions import VaultLockedError
 
 web_blueprint = Blueprint("web", __name__)
 
 
-def _session_is_authenticated() -> bool:
-    """Return True only when this browser session is authenticated."""
+SESSION_TIMEOUT_SECONDS = 10 * 60  # 10 minutes
 
-    return bool(session.get("authenticated", False))
+
+def _session_is_authenticated() -> bool:
+    """Validate the browser session and enforce inactivity timeout."""
+
+    if not session.get("authenticated", False):
+        return False
+
+    last_activity = session.get("last_activity")
+
+    if last_activity is None:
+        session.clear()
+        return False
+
+    current_time = time()
+
+    if current_time - last_activity > SESSION_TIMEOUT_SECONDS:
+        vault_manager = current_app.extensions["vault_manager"]
+        vault_manager.lock()
+        session.clear()
+        return False
+
+    session["last_activity"] = current_time
+
+    return True
 
 
 @web_blueprint.get("/")
@@ -34,8 +58,7 @@ def vault_status():
     return jsonify(
         {
             "vault_exists": vault_manager.vault_exists(),
-            "is_unlocked": vault_manager.is_unlocked
-            and session.get("authenticated", False),
+            "is_unlocked": vault_manager.is_unlocked and _session_is_authenticated(),
         }
     )
 
@@ -64,6 +87,7 @@ def unlock_vault():
         vault_manager.unlock(password)
         session.clear()
         session["authenticated"] = True
+        session["last_activity"] = time()
         session.permanent = True
     except FileNotFoundError:
         return (
@@ -508,6 +532,7 @@ def create_vault():
 
         session.clear()
         session["authenticated"] = True
+        session["last_activity"] = time()
         session.permanent = True
     except ValueError as error:
         return (

@@ -273,6 +273,10 @@ async function createEntry(event) {
         const data = await response.json();
 
         if (!response.ok) {
+            if (handleLockedResponse(response, data)) {
+                return;
+            }
+
             throw new Error(
                 data.error ||
                 "Unable to save password."
@@ -368,6 +372,38 @@ function showStartupScreen() {
 function showDashboard() {
     startupCard.hidden = true;
     vaultDashboard.hidden = false;
+}
+
+// Returns the interface to the unlock screen when the vault/session is locked.
+function handleLockedResponse(response, data) {
+    if (response.status !== 423) {
+        return false;
+    }
+
+    loadedEntries = [];
+    entryList.replaceChildren();
+    searchInput.value = "";
+
+    hideAddEntryForm();
+    showStartupScreen();
+
+    unlockForm.hidden = false;
+    createForm.hidden = true;
+
+    statusMessage.hidden = false;
+
+    if (data.error === "The vault session is locked.") {
+        statusMessage.textContent =
+            "Session expired. Enter your master password to unlock My Vault.";
+    } else {
+        statusMessage.textContent =
+            data.error || "The vault is locked.";
+    }
+
+    passwordInput.value = "";
+    passwordInput.focus();
+
+    return true;
 }
 
 // Builds and returns one password entry card.
@@ -538,6 +574,9 @@ function createEntryCard(entry) {
                     await response.json();
 
                 if (!response.ok) {
+                    if (handleLockedResponse(response, data)) {
+                        return;
+                    }
                     throw new Error(
                         data.error ||
                         "Unable to load password."
@@ -654,6 +693,10 @@ function createEntryCard(entry) {
                     await response.json();
 
                 if (!response.ok) {
+                    if (handleLockedResponse(response, data)) {
+                        return;
+                    }
+
                     throw new Error(
                         data.error ||
                         "Unable to load password."
@@ -778,6 +821,9 @@ function createEntryCard(entry) {
 
 
                 if (!response.ok) {
+                    if (handleLockedResponse(response, data)) {
+                        return;
+                    }
                     throw new Error(
                         data.error ||
                         "Unable to delete password."
@@ -914,6 +960,10 @@ async function loadVaultEntries() {
             await response.json();
 
         if (!response.ok) {
+            if (handleLockedResponse(response, data)) {
+                return;
+            }
+
             throw new Error(
                 data.error ||
                 "Unable to load password entries."

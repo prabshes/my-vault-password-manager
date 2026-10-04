@@ -792,6 +792,46 @@ def test_generate_password_endpoint_rejects_invalid_length(tmp_path):
     assert data["success"] is False
 
 
+def test_vault_session_expires_after_inactivity(tmp_path, monkeypatch):
+    vault_path = tmp_path / "vault.dat"
+    master_password = "correct-horse-test"
+
+    app = create_app(vault_path)
+    app.config["TESTING"] = True
+
+    vault_manager = app.extensions["vault_manager"]
+    vault_manager.create_vault(master_password)
+    vault_manager.lock()
+
+    client = app.test_client()
+
+    current_time = 1_000_000.0
+
+    monkeypatch.setattr(
+        "web.routes.time",
+        lambda: current_time,
+    )
+
+    unlock_response = client.post(
+        "/api/vault/unlock",
+        json={"password": master_password},
+    )
+
+    assert unlock_response.status_code == 200
+    assert vault_manager.is_unlocked is True
+
+    current_time += 601
+
+    status_response = client.get("/api/vault/status")
+
+    assert status_response.status_code == 200
+
+    data = status_response.get_json()
+
+    assert data["is_unlocked"] is False
+    assert vault_manager.is_unlocked is False
+
+
 def test_update_entry_endpoint_keeps_existing_password_when_password_is_blank(tmp_path):
     vault_path = tmp_path / "vault.dat"
     master_password = "correct-horse-test"
