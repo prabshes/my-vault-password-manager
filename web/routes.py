@@ -545,10 +545,15 @@ def create_vault():
     try:
         vault_manager.create_vault(password)
 
+        session_id = secrets.token_urlsafe(32)
+
         session.clear()
         session["authenticated"] = True
         session["last_activity"] = time()
+        session["session_id"] = session_id
         session.permanent = True
+
+        current_app.extensions["active_session_id"] = session_id
     except ValueError as error:
         return (
             jsonify(
