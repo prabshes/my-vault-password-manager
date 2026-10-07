@@ -188,6 +188,16 @@ def list_vault_entries():
 @web_blueprint.post("/api/vault/lock")
 def lock_vault():
     """Lock the vault and clear decrypted state."""
+    if not _session_is_authenticated():
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "The vault session is locked.",
+                }
+            ),
+            423,
+        )
 
     vault_manager = current_app.extensions["vault_manager"]
     vault_manager.lock()
@@ -321,12 +331,16 @@ def get_entry_password(entry_id):
             404,
         )
 
-    return jsonify(
+    response = jsonify(
         {
             "success": True,
             "password": entry.password,
         }
     )
+
+    response.headers["Cache-Control"] = "no-store"
+
+    return response
 
 
 @web_blueprint.put("/api/vault/entries/<entry_id>")

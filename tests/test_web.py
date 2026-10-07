@@ -276,10 +276,18 @@ def test_lock_endpoint_locks_unlocked_vault(tmp_path):
 
     vault_manager = app.extensions["vault_manager"]
     vault_manager.create_vault(master_password)
-
-    assert vault_manager.is_unlocked is True
+    vault_manager.lock()
 
     client = app.test_client()
+
+    unlock_response = client.post(
+        "/api/vault/unlock",
+        json={"password": master_password},
+    )
+
+    assert unlock_response.status_code == 200
+    assert vault_manager.is_unlocked is True
+
     response = client.post("/api/vault/lock")
 
     assert response.status_code == 200
@@ -405,6 +413,7 @@ def test_password_endpoint_returns_password_for_unlocked_entry(tmp_path):
 
     assert response.status_code == 200
     assert response.is_json is True
+    assert response.headers["Cache-Control"] == "no-store"
 
     data = response.get_json()
 
@@ -935,3 +944,27 @@ def test_update_entry_endpoint_keeps_existing_password_when_password_is_blank(tm
     updated_entry = vault_manager.vault.get_entry(entry.id)
 
     assert updated_entry.password == "original-password"
+
+
+def test_lock_endpoint_rejects_unauthenticated_browser_session(tmp_path):
+    vault_path = tmp_path / "vault.dat"
+    master_password = "correct-horse-test"
+
+    app = create_app(vault_path)
+    app.config["TESTING"] = True
+
+    vault_manager = app.extensions["vault_manager"]
+    vault_manager.create_vault(master_password)
+
+    client = app.test_client()
+
+    response = client.post("/api/vault/lock")
+
+    assert response.status_code == 423
+    assert response.is_json is True
+
+    data = response.get_json()
+
+    assert data["success"] is False
+    assert data["error"] == "The vault session is locked."
+    assert vault_manager.is_unlocked is True
