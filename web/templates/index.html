@@ -124,7 +124,16 @@
                     </div>
 
                     <div class="vault-brand-text">
-                        <h1>My Vault</h1>
+                        <div class="dashboard-title">
+                            <h1>My Vault</h1>
+
+                            <span
+                                id="entry-count-badge"
+                                class="entry-count-badge"
+                            >
+                                0
+                            </span>
+                        </div>
 
                         <p class="subtitle">
                             Your encrypted password entries
@@ -174,6 +183,31 @@
                         placeholder="Search entries by name, website, username or notes..."
                         autocomplete="off"
                     >
+                </div>
+                <div class="entry-filters" role="group" aria-label="Filter entries">
+
+                    <button
+                        id="filter-all"
+                        class="filter-button active"
+                        type="button"
+                        aria-pressed="true"
+                    >
+                        All (<span id="all-count">0</span>)
+                    </button>
+
+                    <button
+                        id="filter-favorites"
+                        class="filter-button"
+                        type="button"
+                        aria-pressed="false"
+                    >
+                        <i data-lucide="star" aria-hidden="true"></i>
+
+                        <span>
+                            Favorites (<span id="favorites-count">0</span>)
+                        </span>
+                    </button>
+
                 </div>
 
             </div>
@@ -288,11 +322,21 @@
 
 
             <div id="empty-vault-message" hidden>
-                <h2>Your vault is empty</h2>
 
-                <p>
+                <i
+                    id="empty-state-icon"
+                    data-lucide="key-round"
+                    aria-hidden="true"
+                ></i>
+
+                <h2 id="empty-state-title">
+                    Your vault is empty
+                </h2>
+
+                <p id="empty-state-description">
                     Add your first password entry to get started.
                 </p>
+
             </div>
 
         </section>

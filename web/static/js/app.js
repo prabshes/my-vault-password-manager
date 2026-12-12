@@ -21,6 +21,24 @@ const generatePasswordButton = document.querySelector(
     "#generate-password-button"
 );
 
+const entryCountBadge = document.querySelector(
+    "#entry-count-badge"
+);
+
+const filterAllButton =
+    document.querySelector("#filter-all");
+
+const filterFavoritesButton =
+    document.querySelector("#filter-favorites");
+
+const allCount =
+    document.querySelector("#all-count");
+
+const favoritesCount =
+    document.querySelector("#favorites-count");
+
+let activeFilter = "all";
+
 let csrfToken = null;
 let editingEntryId = null;
 let loadedEntries = [];
@@ -387,6 +405,7 @@ function handleLockedResponse(response, data) {
     loadedEntries = [];
     entryList.replaceChildren();
     searchInput.value = "";
+    setEntryFilter("all");
 
     hideAddEntryForm();
     showStartupScreen();
@@ -1020,12 +1039,102 @@ function createEntryCard(entry) {
         return card;
     }
 
+// Updates the dashboard entry counters.
+function updateEntryCounts() {
+    entryCountBadge.textContent =
+        String(loadedEntries.length);
+
+    allCount.textContent =
+        String(loadedEntries.length);
+
+    favoritesCount.textContent =
+        String(
+            loadedEntries.filter(
+                entry => entry.favorite
+            ).length
+        );
+}
+
+// Changes the active entry filter.
+function setEntryFilter(filter) {
+    activeFilter = filter;
+
+    const isAll = filter === "all";
+
+    filterAllButton.classList.toggle(
+        "active", isAll
+    );
+
+    filterFavoritesButton.classList.toggle(
+        "active", !isAll
+    );
+
+    filterAllButton.setAttribute(
+        "aria-pressed", String(isAll)
+    );
+
+    filterFavoritesButton.setAttribute(
+        "aria-pressed", String(!isAll)
+    );
+
+    filterEntries();
+}
+
+// Displays the appropriate empty-state message.
+function showEmptyState() {
+    const title = document.querySelector(
+        "#empty-state-title"
+    );
+
+    const description = document.querySelector(
+        "#empty-state-description"
+    );
+
+    const icon = document.querySelector(
+        "#empty-state-icon"
+    );
+
+    if (loadedEntries.length === 0) {
+        title.textContent = "Your vault is empty";
+
+        description.textContent =
+            "Add your first password entry to get started.";
+
+        icon.setAttribute("data-lucide", "key-round");
+
+    } else if (
+        activeFilter === "favorites" &&
+        !loadedEntries.some(entry => entry.favorite)
+    ) {
+        title.textContent = "No favorites yet";
+
+        description.textContent =
+            "Mark an entry as a favorite to see it here.";
+
+        icon.setAttribute("data-lucide", "star");
+
+    } else {
+        title.textContent = "No matching entries";
+
+        description.textContent =
+            "Try a different search term.";
+
+        icon.setAttribute("data-lucide", "search-x");
+    }
+
+    emptyVaultMessage.hidden = false;
+
+    lucide.createIcons();
+}
+
 // Renders password entries in the dashboard.
 function renderEntries(entries) {
+    updateEntryCounts();
+
     entryList.replaceChildren();
 
     if (entries.length === 0) {
-        emptyVaultMessage.hidden = false;
+        showEmptyState();
         return;
     }
 
@@ -1040,46 +1149,39 @@ function renderEntries(entries) {
     lucide.createIcons();
 }
 
-// Filters loaded entries using the search field.
+// Filters entries by search and favorite status.
 function filterEntries() {
-    const query =
-        searchInput.value
-            .trim()
-            .toLowerCase();
-
-    if (!query) {
-        renderEntries(
-            loadedEntries
-        );
-        return;
-    }
+    const query = searchInput.value
+        .trim()
+        .toLowerCase();
 
     const filteredEntries =
-        loadedEntries.filter(
-            (entry) => {
-                return (
-                    entry.title
-                        .toLowerCase()
-                        .includes(query) ||
+        loadedEntries.filter(entry => {
 
-                    entry.website
-                        .toLowerCase()
-                        .includes(query) ||
-
-                    entry.username
-                        .toLowerCase()
-                        .includes(query) ||
-
-                    entry.notes
-                        .toLowerCase()
-                        .includes(query)
-                );
+            if (
+                activeFilter === "favorites" &&
+                !entry.favorite
+            ) {
+                return false;
             }
-        );
 
-    renderEntries(
-        filteredEntries
-    );
+            if (!query) {
+                return true;
+            }
+
+            return [
+                entry.title,
+                entry.website,
+                entry.username,
+                entry.notes
+            ].some(value =>
+                String(value || "")
+                    .toLowerCase()
+                    .includes(query)
+            );
+        });
+
+    renderEntries(filteredEntries);
 }
 
 // Loads all vault entries from the backend.
@@ -1113,9 +1215,7 @@ async function loadVaultEntries() {
 
         clearDashboardMessage();
 
-        renderEntries(
-            loadedEntries
-        );
+        filterEntries();
 
     } catch (error) {
         showDashboardMessage(
@@ -1277,6 +1377,7 @@ async function lockVault() {
         loadedEntries = [];
         entryList.replaceChildren();
         searchInput.value = "";
+        setEntryFilter("all");
 
         hideAddEntryForm();
         showStartupScreen();
@@ -1377,6 +1478,16 @@ function resetMasterPasswordVisibility() {
         "Show master password"
     );
 }
+
+filterAllButton.addEventListener(
+    "click",
+    () => setEntryFilter("all")
+);
+
+filterFavoritesButton.addEventListener(
+    "click",
+    () => setEntryFilter("favorites")
+);
 
 document.addEventListener(
     "DOMContentLoaded",

@@ -1176,3 +1176,109 @@ body {
     opacity: 0.5;
     cursor: wait;
 }
+
+/* Dashboard entry counter */
+
+.dashboard-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.entry-count-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    padding: 3px 8px;
+    border-radius: 20px;
+    background: #e2e8f0;
+    color: #475569;
+    font-size: 0.7rem;
+    font-weight: 600;
+}
+
+/* Dashboard entry filters */
+
+.entry-filters {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #ffffff;
+}
+
+.filter-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #64748b;
+    font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background-color 0.15s ease;
+}
+
+.filter-button:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+.filter-button.active {
+    background: #0f766e;
+    color: #ffffff;
+}
+
+.filter-button svg {
+    width: 14px;
+    height: 14px;
+}
+
+@media (max-width: 700px) {
+    .entry-filters {
+        width: 100%;
+    }
+
+    .filter-button {
+        flex: 1;
+    }
+}
+
+/* Dashboard empty states */
+
+#empty-vault-message {
+    margin-top: 16px;
+    padding: 64px 24px;
+    border: 1px dashed #cbd5e1;
+    border-radius: 16px;
+    background: transparent;
+    text-align: center;
+}
+
+#empty-vault-message svg {
+    width: 36px;
+    height: 36px;
+    margin-bottom: 16px;
+    color: #94a3b8;
+}
+
+#empty-vault-message h2 {
+    margin-bottom: 8px;
+    color: #475569;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+#empty-vault-message p {
+    margin: 0;
+    color: #64748b;
+    font-size: 0.85rem;
+}
