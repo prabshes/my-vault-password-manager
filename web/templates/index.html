@@ -117,24 +117,43 @@
         <section id="vault-dashboard" class="dashboard" hidden>
 
             <header class="dashboard-header">
-                <div>
-                    <h1>My Vault</h1>
 
-                    <p class="subtitle">
-                        Your encrypted password entries
-                    </p>
+                <div class="vault-brand">
+                    <div class="vault-brand-icon" aria-hidden="true">
+                        <i data-lucide="shield-check"></i>
+                    </div>
+
+                    <div class="vault-brand-text">
+                        <h1>My Vault</h1>
+
+                        <p class="subtitle">
+                            Your encrypted password entries
+                        </p>
+                    </div>
                 </div>
 
-                <button
-                    id="lock-vault-button"
-                    type="button"
-                >
-                    Lock Vault
-                </button>
+                <div class="dashboard-actions">
+                    <button
+                        id="add-entry-button"
+                        type="button"
+                    >
+                        <i data-lucide="plus" aria-hidden="true"></i>
+                        Add Password
+                    </button>
+                    <button
+                        id="lock-vault-button"
+                        type="button"
+                    >
+                        <i data-lucide="lock" aria-hidden="true"></i>
+                        Lock Vault
+                    </button>
+                </div>
+
             </header>
 
 
             <div class="dashboard-toolbar">
+
                 <label
                     class="visually-hidden"
                     for="entry-search"
@@ -142,19 +161,21 @@
                     Search password entries
                 </label>
 
-                <input
-                    id="entry-search"
-                    type="search"
-                    placeholder="Search entries..."
-                    autocomplete="off"
-                >
+                <div class="search-wrapper">
+                    <i
+                        data-lucide="search"
+                        class="search-icon"
+                        aria-hidden="true"
+                    ></i>
 
-                <button
-                    id="add-entry-button"
-                    type="button"
-                >
-                    Add Password
-                </button>
+                    <input
+                        id="entry-search"
+                        type="search"
+                        placeholder="Search entries by name, website, username or notes..."
+                        autocomplete="off"
+                    >
+                </div>
+
             </div>
 
 
