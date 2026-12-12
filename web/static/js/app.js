@@ -1117,21 +1117,23 @@ async function lockVault() {
     );
 
     try {
-        const response =
-            await fetch(
-                "/api/vault/lock",
-                {
-                    method: "POST",
-                    headers: {
-                        "X-CSRF-Token": csrfToken,
-                    },
-                }
-            );
+        const response = await fetch(
+            "/api/vault/lock",
+            {
+                method: "POST",
+                headers: {
+                    "X-CSRF-Token": csrfToken,
+                },
+            }
+        );
 
-        const data =
-            await response.json();
+        const data = await response.json();
 
         if (!response.ok) {
+            if (handleLockedResponse(response, data)) {
+                return;
+            }
+
             throw new Error(
                 data.error ||
                 "Unable to lock vault."
@@ -1141,26 +1143,22 @@ async function lockVault() {
         csrfToken = null;
 
         loadedEntries = [];
-
         entryList.replaceChildren();
-
         searchInput.value = "";
 
+        hideAddEntryForm();
         showStartupScreen();
 
-        statusMessage.hidden =
-            true;
+        statusMessage.hidden = true;
 
-        unlockForm.hidden =
-            false;
+        unlockForm.hidden = false;
+        createForm.hidden = true;
 
-        createForm.hidden =
-            true;
+        passwordInput.value = "";
+        passwordInput.focus();
 
     } catch (error) {
-        showDashboardMessage(
-            error.message
-        );
+        showDashboardMessage(error.message);
     }
 }
 
