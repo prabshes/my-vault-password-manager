@@ -570,4 +570,106 @@ textarea:focus-visible {
 }
 
 
+/* =========================================================
+   Frontend Redesign - Authentication Screen
+   ========================================================= */
 
+#startup-card {
+    width: min(420px, 100%);
+    margin: 0 auto;
+    padding: 28px;
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    background: #ffffff;
+    box-shadow: 0 16px 40px rgba(15, 23, 42, 0.08);
+}
+
+.vault-container:has(#startup-card:not([hidden])) {
+    display: grid;
+    place-items: center;
+    background: #f8fafc;
+}
+
+.vault-brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 26px;
+}
+
+.vault-brand-icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: #0d9488;
+    color: #ffffff;
+    box-shadow: 0 5px 12px rgba(13, 148, 136, 0.20);
+}
+
+.vault-brand-icon svg,
+.vault-brand-icon i {
+    width: 25px;
+    height: 25px;
+}
+
+#startup-card .vault-brand-text h1 {
+    margin: 0 0 4px;
+    font-size: 1.35rem;
+    letter-spacing: -0.03em;
+}
+
+#startup-card .vault-brand-text .subtitle {
+    margin: 0;
+    font-size: 0.75rem;
+    color: #64748b;
+}
+
+#startup-card form label {
+    color: #64748b;
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+#startup-card form input {
+    min-height: 44px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #f8fafc;
+}
+
+#startup-card form input:focus {
+    border-color: #0d9488;
+    outline: 3px solid rgba(13, 148, 136, 0.15);
+}
+
+#startup-card form button[type="submit"] {
+    min-height: 44px;
+    border-radius: 10px;
+    background: #0d9488;
+}
+
+#startup-card form button[type="submit"]:hover {
+    background: #0f766e;
+}
+
+.vault-security-footer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 24px;
+    padding-top: 16px;
+    border-top: 1px solid #e2e8f0;
+    color: #64748b;
+    font-size: 0.7rem;
+}
+
+.vault-security-footer svg,
+.vault-security-footer i {
+    width: 13px;
+    height: 13px;
+}

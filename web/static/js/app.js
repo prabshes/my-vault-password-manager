@@ -1209,5 +1209,8 @@ document
 
 document.addEventListener(
     "DOMContentLoaded",
-    loadVaultStatus
+    () => {
+        lucide.createIcons();
+        loadVaultStatus();
+    }
 );

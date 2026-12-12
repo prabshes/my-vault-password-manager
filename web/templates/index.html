@@ -17,11 +17,20 @@
     <main class="vault-container">
 
         <section id="startup-card" class="vault-card">
-            <h1>My Vault</h1>
 
-            <p class="subtitle">
-                Local encrypted password manager
-            </p>
+            <div class="vault-brand">
+                <div class="vault-brand-icon" aria-hidden="true">
+                    <i data-lucide="shield-check"></i>
+                </div>
+
+                <div class="vault-brand-text">
+                    <h1>My Vault</h1>
+
+                    <p class="subtitle">
+                        Local encrypted password manager
+                    </p>
+                </div>
+            </div>
 
             <div
                 id="status-message"
@@ -75,6 +84,7 @@
                     id="unlock-password"
                     name="password"
                     type="password"
+                    placeholder="Enter your master password"
                     required
                     autocomplete="current-password"
                 >
@@ -83,6 +93,13 @@
                     Unlock Vault
                 </button>
             </form>
+        <div class="vault-security-footer">
+             <i data-lucide="lock" aria-hidden="true"></i>
+
+             <span>
+                AES-256-GCM · Local encrypted storage
+            </span>
+        </div>
         </section>
 
 
