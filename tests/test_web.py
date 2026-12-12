@@ -1,6 +1,21 @@
 from web import create_app
 
 
+def unlock_client(client, master_password):
+    """Unlock the vault and return the CSRF token."""
+
+    response = client.post(
+        "/api/vault/unlock",
+        json={"password": master_password},
+    )
+
+    assert response.status_code == 200
+
+    data = response.get_json()
+
+    return data["csrf_token"]
+
+
 def test_homepage_loads_successfully(tmp_path):
     app = create_app(tmp_path / "vault.dat")
     app.config["TESTING"] = True
@@ -197,6 +212,79 @@ def test_second_browser_unlock_invalidates_first_browser_session(tmp_path):
     assert data["error"] == "The vault session is locked."
 
 
+def test_create_entry_endpoint_rejects_missing_csrf_token(tmp_path):
+    vault_path = tmp_path / "vault.dat"
+    master_password = "correct-horse-test"
+
+    app = create_app(vault_path)
+    app.config["TESTING"] = True
+
+    vault_manager = app.extensions["vault_manager"]
+    vault_manager.create_vault(master_password)
+
+    client = app.test_client()
+
+    unlock_client(client, master_password)
+
+    response = client.post(
+        "/api/vault/entries",
+        json={
+            "title": "Example",
+            "website": "https://example.com",
+            "username": "test-user",
+            "password": "test-password",
+            "notes": "",
+            "favorite": False,
+        },
+    )
+
+    assert response.status_code == 403
+
+    data = response.get_json()
+
+    assert data["success"] is False
+    assert data["error"] == "Invalid CSRF token."
+    assert vault_manager.list_passwords() == []
+
+
+def test_create_entry_endpoint_rejects_invalid_csrf_token(tmp_path):
+    vault_path = tmp_path / "vault.dat"
+    master_password = "correct-horse-test"
+
+    app = create_app(vault_path)
+    app.config["TESTING"] = True
+
+    vault_manager = app.extensions["vault_manager"]
+    vault_manager.create_vault(master_password)
+
+    client = app.test_client()
+
+    unlock_client(client, master_password)
+
+    response = client.post(
+        "/api/vault/entries",
+        json={
+            "title": "Example",
+            "website": "https://example.com",
+            "username": "test-user",
+            "password": "test-password",
+            "notes": "",
+            "favorite": False,
+        },
+        headers={
+            "X-CSRF-Token": "wrong-token",
+        },
+    )
+
+    assert response.status_code == 403
+
+    data = response.get_json()
+
+    assert data["success"] is False
+    assert data["error"] == "Invalid CSRF token."
+    assert vault_manager.list_passwords() == []
+
+
 def test_entries_endpoint_returns_password_metadata_when_unlocked(tmp_path):
     vault_path = tmp_path / "vault.dat"
     master_password = "correct-horse-test"
@@ -280,15 +368,16 @@ def test_lock_endpoint_locks_unlocked_vault(tmp_path):
 
     client = app.test_client()
 
-    unlock_response = client.post(
-        "/api/vault/unlock",
-        json={"password": master_password},
-    )
+    csrf_token = unlock_client(client, master_password)
 
-    assert unlock_response.status_code == 200
     assert vault_manager.is_unlocked is True
 
-    response = client.post("/api/vault/lock")
+    response = client.post(
+        "/api/vault/lock",
+        headers={
+            "X-CSRF-Token": csrf_token,
+        },
+    )
 
     assert response.status_code == 200
     assert response.is_json is True
@@ -311,12 +400,8 @@ def test_create_entry_endpoint_adds_password_when_unlocked(tmp_path):
     vault_manager.create_vault(master_password)
 
     client = app.test_client()
-    unlock_response = client.post(
-        "/api/vault/unlock",
-        json={"password": master_password},
-    )
 
-    assert unlock_response.status_code == 200
+    csrf_token = unlock_client(client, master_password)
 
     response = client.post(
         "/api/vault/entries",
@@ -327,6 +412,9 @@ def test_create_entry_endpoint_adds_password_when_unlocked(tmp_path):
             "password": "test-secret-password",
             "notes": "Test entry",
             "favorite": False,
+        },
+        headers={
+            "X-CSRF-Token": csrf_token,
         },
     )
 
@@ -504,12 +592,7 @@ def test_update_entry_endpoint_updates_password_entry_when_unlocked(tmp_path):
 
     client = app.test_client()
 
-    unlock_response = client.post(
-        "/api/vault/unlock",
-        json={"password": master_password},
-    )
-
-    assert unlock_response.status_code == 200
+    csrf_token = unlock_client(client, master_password)
 
     response = client.put(
         f"/api/vault/entries/{entry.id}",
@@ -520,6 +603,9 @@ def test_update_entry_endpoint_updates_password_entry_when_unlocked(tmp_path):
             "password": "new-password",
             "notes": "New notes",
             "favorite": True,
+        },
+        headers={
+            "X-CSRF-Token": csrf_token,
         },
     )
 
@@ -594,12 +680,7 @@ def test_update_entry_endpoint_returns_404_for_unknown_entry(tmp_path):
 
     client = app.test_client()
 
-    unlock_response = client.post(
-        "/api/vault/unlock",
-        json={"password": master_password},
-    )
-
-    assert unlock_response.status_code == 200
+    csrf_token = unlock_client(client, master_password)
 
     response = client.put(
         "/api/vault/entries/not-a-real-entry",
@@ -610,6 +691,9 @@ def test_update_entry_endpoint_returns_404_for_unknown_entry(tmp_path):
             "password": "new-password",
             "notes": "",
             "favorite": False,
+        },
+        headers={
+            "X-CSRF-Token": csrf_token,
         },
     )
 
@@ -640,14 +724,14 @@ def test_delete_entry_endpoint_deletes_password_entry_when_unlocked(tmp_path):
 
     client = app.test_client()
 
-    unlock_response = client.post(
-        "/api/vault/unlock",
-        json={"password": master_password},
+    csrf_token = unlock_client(client, master_password)
+
+    response = client.delete(
+        f"/api/vault/entries/{entry.id}",
+        headers={
+            "X-CSRF-Token": csrf_token,
+        },
     )
-
-    assert unlock_response.status_code == 200
-
-    response = client.delete(f"/api/vault/entries/{entry.id}")
 
     assert response.status_code == 200
     assert response.is_json is True
@@ -702,14 +786,14 @@ def test_delete_entry_endpoint_returns_404_for_unknown_entry(tmp_path):
 
     client = app.test_client()
 
-    unlock_response = client.post(
-        "/api/vault/unlock",
-        json={"password": master_password},
+    csrf_token = unlock_client(client, master_password)
+
+    response = client.delete(
+        "/api/vault/entries/not-a-real-entry",
+        headers={
+            "X-CSRF-Token": csrf_token,
+        },
     )
-
-    assert unlock_response.status_code == 200
-
-    response = client.delete("/api/vault/entries/not-a-real-entry")
 
     assert response.status_code == 404
     assert response.is_json is True
@@ -912,12 +996,7 @@ def test_update_entry_endpoint_keeps_existing_password_when_password_is_blank(tm
 
     client = app.test_client()
 
-    unlock_response = client.post(
-        "/api/vault/unlock",
-        json={"password": master_password},
-    )
-
-    assert unlock_response.status_code == 200
+    csrf_token = unlock_client(client, master_password)
 
     response = client.put(
         f"/api/vault/entries/{entry.id}",
@@ -928,6 +1007,9 @@ def test_update_entry_endpoint_keeps_existing_password_when_password_is_blank(tm
             "password": "",
             "notes": "Updated notes",
             "favorite": True,
+        },
+        headers={
+            "X-CSRF-Token": csrf_token,
         },
     )
 

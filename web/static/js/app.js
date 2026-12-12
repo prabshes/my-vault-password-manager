@@ -21,6 +21,7 @@ const generatePasswordButton = document.querySelector(
     "#generate-password-button"
 );
 
+let csrfToken = null;
 let editingEntryId = null;
 let loadedEntries = [];
 
@@ -256,8 +257,8 @@ async function createEntry(event) {
             {
                 method,
                 headers: {
-                    "Content-Type":
-                        "application/json",
+                    "Content-Type": "application/json",
+                    "X-CSRF-Token": csrfToken,
                 },
                 body: JSON.stringify({
                     title,
@@ -329,9 +330,8 @@ async function createVault(event) {
             {
                 method: "POST",
                 headers: {
-                    "Content-Type":
-                        "application/json",
-                },
+                    "Content-Type": "application/json",
+                    },
                 body: JSON.stringify({
                     password,
                     confirm_password:
@@ -348,6 +348,8 @@ async function createVault(event) {
                 "Unable to create vault."
             );
         }
+
+        csrfToken = data.csrf_token;
 
         createForm.reset();
 
@@ -379,6 +381,8 @@ function handleLockedResponse(response, data) {
     if (response.status !== 423) {
         return false;
     }
+
+    csrfToken = null;
 
     loadedEntries = [];
     entryList.replaceChildren();
@@ -813,6 +817,9 @@ function createEntryCard(entry) {
                         `/api/vault/entries/${entry.id}`,
                         {
                             method: "DELETE",
+                            headers: {
+                                "X-CSRF-Token": csrfToken,
+                            },
                         }
                     );
 
@@ -1024,6 +1031,8 @@ async function unlockVault(event) {
             );
         }
 
+        csrfToken = data.csrf_token;
+
         passwordInput.value = "";
 
         showDashboard();
@@ -1066,6 +1075,7 @@ async function loadVaultStatus() {
             await response.json();
 
         if (data.is_unlocked) {
+            csrfToken = data.csrf_token;
             showDashboard();
 
             await loadVaultEntries();
@@ -1112,6 +1122,9 @@ async function lockVault() {
                 "/api/vault/lock",
                 {
                     method: "POST",
+                    headers: {
+                        "X-CSRF-Token": csrfToken,
+                    },
                 }
             );
 
@@ -1124,6 +1137,8 @@ async function lockVault() {
                 "Unable to lock vault."
             );
         }
+
+        csrfToken = null;
 
         loadedEntries = [];
 

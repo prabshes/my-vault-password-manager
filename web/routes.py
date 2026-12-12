@@ -17,6 +17,36 @@ web_blueprint = Blueprint("web", __name__)
 SESSION_TIMEOUT_SECONDS = 10 * 60  # 10 minutes
 
 
+def _start_authenticated_session() -> str:
+    """Create a new authenticated browser session and return its CSRF token."""
+
+    session_id = secrets.token_urlsafe(32)
+    csrf_token = secrets.token_urlsafe(32)
+
+    session.clear()
+    session["authenticated"] = True
+    session["session_id"] = session_id
+    session["csrf_token"] = csrf_token
+    session["last_activity"] = time()
+    session.permanent = True
+
+    current_app.extensions["active_session_id"] = session_id
+
+    return csrf_token
+
+
+def _csrf_token_is_valid() -> bool:
+    """Validate the CSRF token sent by the authenticated browser."""
+
+    request_token = request.headers.get("X-CSRF-Token")
+    session_token = session.get("csrf_token")
+
+    if not request_token or not session_token:
+        return False
+
+    return secrets.compare_digest(request_token, session_token)
+
+
 def _session_is_authenticated() -> bool:
     """Validate the browser session and enforce inactivity timeout."""
 
@@ -63,12 +93,16 @@ def vault_status():
 
     vault_manager = current_app.extensions["vault_manager"]
 
-    return jsonify(
-        {
-            "vault_exists": vault_manager.vault_exists(),
-            "is_unlocked": vault_manager.is_unlocked and _session_is_authenticated(),
-        }
-    )
+    is_authenticated = vault_manager.is_unlocked and _session_is_authenticated()
+
+    data = {
+        "vault_exists": vault_manager.vault_exists(),
+        "is_unlocked": is_authenticated,
+    }
+    if is_authenticated:
+        data["csrf_token"] = session.get("csrf_token")
+
+    return jsonify(data)
 
 
 @web_blueprint.post("/api/vault/unlock")
@@ -94,15 +128,8 @@ def unlock_vault():
     try:
         vault_manager.unlock(password)
 
-        session_id = secrets.token_urlsafe(32)
+        csrf_token = _start_authenticated_session()
 
-        session.clear()
-        session["authenticated"] = True
-        session["session_id"] = session_id
-        session["last_activity"] = time()
-        session.permanent = True
-
-        current_app.extensions["active_session_id"] = session_id
     except FileNotFoundError:
         return (
             jsonify(
@@ -128,6 +155,7 @@ def unlock_vault():
         {
             "success": True,
             "is_unlocked": vault_manager.is_unlocked,
+            "csrf_token": csrf_token,
         }
     )
 
@@ -199,6 +227,17 @@ def lock_vault():
             423,
         )
 
+    if not _csrf_token_is_valid():
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "Invalid CSRF token.",
+                }
+            ),
+            403,
+        )
+
     vault_manager = current_app.extensions["vault_manager"]
     vault_manager.lock()
     current_app.extensions["active_session_id"] = None
@@ -258,6 +297,17 @@ def create_vault_entry():
                 }
             ),
             423,
+        )
+
+    if not _csrf_token_is_valid():
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "Invalid CSRF token.",
+                }
+            ),
+            403,
         )
 
     entry = vault_manager.add_password(
@@ -380,6 +430,17 @@ def update_vault_entry(entry_id):
             423,
         )
 
+    if not _csrf_token_is_valid():
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "Invalid CSRF token.",
+                }
+            ),
+            403,
+        )
+
     try:
         existing_entry = vault_manager.vault.get_entry(entry_id)
     except VaultLockedError:
@@ -482,6 +543,17 @@ def delete_vault_entry(entry_id):
             423,
         )
 
+    if not _csrf_token_is_valid():
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "Invalid CSRF token.",
+                }
+            ),
+            403,
+        )
+
     try:
         vault_manager.delete_password(entry_id)
     except VaultLockedError:
@@ -559,15 +631,8 @@ def create_vault():
     try:
         vault_manager.create_vault(password)
 
-        session_id = secrets.token_urlsafe(32)
+        csrf_token = _start_authenticated_session()
 
-        session.clear()
-        session["authenticated"] = True
-        session["last_activity"] = time()
-        session["session_id"] = session_id
-        session.permanent = True
-
-        current_app.extensions["active_session_id"] = session_id
     except ValueError as error:
         return (
             jsonify(
@@ -584,6 +649,7 @@ def create_vault():
             {
                 "success": True,
                 "is_unlocked": vault_manager.is_unlocked,
+                "csrf_token": csrf_token,
             }
         ),
         201,
