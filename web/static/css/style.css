@@ -1282,3 +1282,224 @@ body {
     color: #64748b;
     font-size: 0.85rem;
 }
+
+/* =========================================================
+   Frontend Redesign - Password Modal
+   ========================================================= */
+
+.entry-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(15, 23, 42, 0.55);
+    backdrop-filter: blur(4px);
+}
+
+#entry-modal #add-entry-form {
+    width: min(460px, 100%);
+    max-height: calc(100dvh - 40px);
+    overflow-y: auto;
+    margin: 0;
+    padding: 24px;
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    background: #ffffff;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+}
+
+.modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+#add-entry-form .modal-header h2 {
+    margin: 0;
+    color: #0f172a;
+    font-size: 1.15rem;
+}
+
+body.modal-open {
+    overflow: hidden;
+}
+
+/* =========================================================
+   Frontend Redesign - Modal Form Styling
+   ========================================================= */
+
+#add-entry-form label {
+    margin-top: 14px;
+    margin-bottom: 6px;
+    color: #475569;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+#add-entry-form input[type="text"],
+#add-entry-form input[type="url"],
+#add-entry-form input[type="password"],
+#add-entry-form textarea {
+    min-height: 42px;
+    padding: 10px 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #f8fafc;
+    color: #0f172a;
+    font-size: 0.875rem;
+}
+
+#add-entry-form input::placeholder,
+#add-entry-form textarea::placeholder {
+    color: #94a3b8;
+    opacity: 1;
+}
+
+#add-entry-form input:focus,
+#add-entry-form textarea:focus {
+    border-color: #0d9488;
+    outline: 3px solid rgba(13, 148, 136, 0.12);
+}
+
+#add-entry-form textarea {
+    min-height: 70px;
+}
+
+.password-field-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 14px;
+    margin-bottom: 6px;
+}
+
+#add-entry-form .password-field-header label {
+    margin: 0;
+}
+
+#generate-password-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px;
+    border: 0;
+    background: transparent;
+    color: #0f766e;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+#generate-password-button:hover {
+    color: #0d9488;
+}
+
+#generate-password-button svg {
+    width: 14px;
+    height: 14px;
+}
+
+#entry-favorite {
+    accent-color: #0d9488;
+}
+
+#add-entry-form .form-actions {
+    display: flex;
+    flex-direction: row;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 22px;
+}
+
+#add-entry-form .form-actions button {
+    width: auto;
+    padding: 10px 16px;
+    border-radius: 10px;
+    font-size: 0.85rem;
+}
+
+#add-entry-form button[type="submit"] {
+    background: #0d9488;
+    color: #ffffff;
+}
+
+#add-entry-form button[type="submit"]:hover {
+    background: #0f766e;
+}
+
+#cancel-add-entry-button {
+    order: -1;
+    background: #f1f5f9;
+    color: #475569;
+}
+
+#cancel-add-entry-button:hover {
+    background: #e2e8f0;
+}
+
+/* Modal password visibility toggle */
+
+.entry-password-wrapper {
+    position: relative;
+    width: 100%;
+}
+
+#add-entry-form #entry-password {
+    padding-right: 44px;
+}
+
+#add-entry-form .entry-password-wrapper .password-toggle {
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    transform: translateY(-50%);
+    display: grid;
+    place-items: center;
+    width: 28px;
+    min-height: 0;
+    height: 28px;
+    padding: 4px;
+    border: 0;
+    background: transparent;
+    color: #94a3b8;
+}
+
+#add-entry-form .entry-password-wrapper .password-toggle:hover {
+    color: #0d9488;
+}
+
+#toggle-entry-password svg {
+    width: 18px;
+    height: 18px;
+}
+
+/* Modal status and validation messages */
+
+.entry-form-message {
+    margin-top: 16px;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.entry-form-message.is-error {
+    border-color: #fecdd3;
+    background: #fff1f2;
+    color: #be123c;
+}
+
+.entry-form-message.is-success {
+    border-color: #99f6e4;
+    background: #f0fdfa;
+    color: #0f766e;
+}

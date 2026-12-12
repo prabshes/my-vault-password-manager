@@ -1,23 +1,18 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
     <title>My Vault</title>
 
-    <link
-        rel="stylesheet"
-        href="{{ url_for('static', filename='css/style.css') }}"
-    >
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
 </head>
 
 <body>
     <main class="vault-container">
-
         <section id="startup-card" class="vault-card">
-
             <div class="vault-brand">
                 <div class="vault-brand-icon" aria-hidden="true">
                     <i data-lucide="shield-check"></i>
@@ -26,98 +21,54 @@
                 <div class="vault-brand-text">
                     <h1>My Vault</h1>
 
-                    <p class="subtitle">
-                        Local encrypted password manager
-                    </p>
+                    <p class="subtitle">Local encrypted password manager</p>
                 </div>
             </div>
 
-            <div
-                id="status-message"
-                role="status"
-                aria-live="polite"
-                aria-atomic="true"
-            >
+            <div id="status-message" role="status" aria-live="polite" aria-atomic="true">
                 Checking vault status...
             </div>
 
             <form id="create-vault-form" hidden>
                 <h2>Create Vault</h2>
 
-                <label for="create-password">
-                    Master password
-                </label>
+                <label for="create-password"> Master password </label>
 
-                <input
-                    id="create-password"
-                    name="password"
-                    type="password"
-                    minlength="12"
-                    required
-                >
+                <input id="create-password" name="password" type="password" minlength="12" required />
 
-                <label for="confirm-password">
-                    Confirm master password
-                </label>
+                <label for="confirm-password"> Confirm master password </label>
 
-                <input
-                    id="confirm-password"
-                    name="confirm_password"
-                    type="password"
-                    minlength="12"
-                    required
-                >
+                <input id="confirm-password" name="confirm_password" type="password" minlength="12" required />
 
-                <button type="submit">
-                    Create Vault
-                </button>
+                <button type="submit">Create Vault</button>
             </form>
 
             <form id="unlock-vault-form" hidden>
                 <h2>Unlock Vault</h2>
 
-                <label for="unlock-password">
-                    Master password
-                </label>
+                <label for="unlock-password"> Master password </label>
 
                 <div class="master-password-wrapper">
-                     <input
-                         id="unlock-password"
-                         name="password"
-                         type="password"
-                         placeholder="Enter your master password"
-                         required
-                         autocomplete="current-password"
-                     >
+                    <input id="unlock-password" name="password" type="password" placeholder="Enter your master password"
+                        required autocomplete="current-password" />
 
-                     <button
-                         id="toggle-master-password"
-                         class="password-toggle"
-                         type="button"
-                         aria-label="Show master password"
-                     >
-                         <i data-lucide="eye"></i>
-                     </button>
-                 </div>
+                    <button id="toggle-master-password" class="password-toggle" type="button"
+                        aria-label="Show master password">
+                        <i data-lucide="eye"></i>
+                    </button>
+                </div>
 
-                <button type="submit">
-                    Unlock Vault
-                </button>
+                <button type="submit">Unlock Vault</button>
             </form>
-        <div class="vault-security-footer">
-             <i data-lucide="lock" aria-hidden="true"></i>
+            <div class="vault-security-footer">
+                <i data-lucide="lock" aria-hidden="true"></i>
 
-             <span>
-                AES-256-GCM · Local encrypted storage
-            </span>
-        </div>
+                <span> AES-256-GCM · Local encrypted storage </span>
+            </div>
         </section>
 
-
         <section id="vault-dashboard" class="dashboard" hidden>
-
             <header class="dashboard-header">
-
                 <div class="vault-brand">
                     <div class="vault-brand-icon" aria-hidden="true">
                         <i data-lucide="shield-check"></i>
@@ -127,223 +78,134 @@
                         <div class="dashboard-title">
                             <h1>My Vault</h1>
 
-                            <span
-                                id="entry-count-badge"
-                                class="entry-count-badge"
-                            >
+                            <span id="entry-count-badge" class="entry-count-badge">
                                 0
                             </span>
                         </div>
 
-                        <p class="subtitle">
-                            Your encrypted password entries
-                        </p>
+                        <p class="subtitle">Your encrypted password entries</p>
                     </div>
                 </div>
 
                 <div class="dashboard-actions">
-                    <button
-                        id="add-entry-button"
-                        type="button"
-                    >
+                    <button id="add-entry-button" type="button">
                         <i data-lucide="plus" aria-hidden="true"></i>
                         Add Password
                     </button>
-                    <button
-                        id="lock-vault-button"
-                        type="button"
-                    >
+                    <button id="lock-vault-button" type="button">
                         <i data-lucide="lock" aria-hidden="true"></i>
                         Lock Vault
                     </button>
                 </div>
-
             </header>
 
-
             <div class="dashboard-toolbar">
-
-                <label
-                    class="visually-hidden"
-                    for="entry-search"
-                >
+                <label class="visually-hidden" for="entry-search">
                     Search password entries
                 </label>
 
                 <div class="search-wrapper">
-                    <i
-                        data-lucide="search"
-                        class="search-icon"
-                        aria-hidden="true"
-                    ></i>
+                    <i data-lucide="search" class="search-icon" aria-hidden="true"></i>
 
-                    <input
-                        id="entry-search"
-                        type="search"
-                        placeholder="Search entries by name, website, username or notes..."
-                        autocomplete="off"
-                    >
+                    <input id="entry-search" type="search"
+                        placeholder="Search entries by name, website, username or notes..." autocomplete="off" />
                 </div>
                 <div class="entry-filters" role="group" aria-label="Filter entries">
-
-                    <button
-                        id="filter-all"
-                        class="filter-button active"
-                        type="button"
-                        aria-pressed="true"
-                    >
+                    <button id="filter-all" class="filter-button active" type="button" aria-pressed="true">
                         All (<span id="all-count">0</span>)
                     </button>
 
-                    <button
-                        id="filter-favorites"
-                        class="filter-button"
-                        type="button"
-                        aria-pressed="false"
-                    >
+                    <button id="filter-favorites" class="filter-button" type="button" aria-pressed="false">
                         <i data-lucide="star" aria-hidden="true"></i>
 
-                        <span>
-                            Favorites (<span id="favorites-count">0</span>)
-                        </span>
+                        <span> Favorites (<span id="favorites-count">0</span>) </span>
                     </button>
-
                 </div>
-
             </div>
 
+            <div id="entry-modal" class="entry-modal" role="dialog" aria-modal="true" aria-labelledby="entry-form-title"
+                hidden>
+                <form id="add-entry-form" hidden>
+                    <div class="modal-header">
+                        <h2 id="entry-form-title">Add Password</h2>
 
-            <form id="add-entry-form" hidden>
-                <h2>Add Password</h2>
+                        <button id="close-entry-modal" class="icon-button" type="button"
+                            aria-label="Close password form">
+                            <i data-lucide="x"></i>
+                        </button>
+                    </div>
 
-                <label for="entry-title">
-                    Title
-                </label>
+                    <label for="entry-title"> Title </label>
 
-                <input
-                    id="entry-title"
-                    name="title"
-                    type="text"
-                >
+                    <input id="entry-title" name="title" type="text" />
 
+                    <label for="entry-website"> Website </label>
 
-                <label for="entry-website">
-                    Website
-                </label>
+                    <input id="entry-website" name="website" type="url" />
 
-                <input
-                    id="entry-website"
-                    name="website"
-                    type="url"
-                >
+                    <label for="entry-username"> Username </label>
 
+                    <input id="entry-username" name="username" type="text" />
 
-                <label for="entry-username">
-                    Username
-                </label>
+                    <div class="password-field-header">
+                        <label for="entry-password"> Password </label>
 
-                <input
-                    id="entry-username"
-                    name="username"
-                    type="text"
-                >
+                        <button id="generate-password-button" type="button">
+                            <i data-lucide="refresh-cw" aria-hidden="true"></i>
+                            Generate strong
+                        </button>
+                    </div>
 
+                    <div class="password-input-row entry-password-wrapper">
 
-                <label for="entry-password">
-                    Password
-                </label>
+                        <input id="entry-password" name="password" type="password" autocomplete="new-password">
 
-                <div class="password-input-row">
-                    <input
-                        id="entry-password"
-                        name="password"
-                        type="password"
-                        autocomplete="new-password"
-                    >
+                        <button id="toggle-entry-password" class="password-toggle" type="button"
+                            aria-label="Show entry password">
+                            <i data-lucide="eye"></i>
+                        </button>
 
-                    <button
-                        id="generate-password-button"
-                        type="button"
-                    >
-                        Generate Password
-                    </button>
-                </div>
+                    </div>
 
+                    <label for="entry-notes"> Notes </label>
 
-                <label for="entry-notes">
-                    Notes
-                </label>
+                    <textarea id="entry-notes" name="notes"></textarea>
 
-                <textarea
-                    id="entry-notes"
-                    name="notes"
-                ></textarea>
+                    <label>
+                        <input id="entry-favorite" name="favorite" type="checkbox" />
+                        Favorite
+                    </label>
+                    <div id="entry-form-message" class="entry-form-message" role="status" aria-live="polite" hidden>
+                    </div>
 
+                    <div class="form-actions">
+                        <button type="submit">Save Password</button>
 
-                <label>
-                    <input
-                        id="entry-favorite"
-                        name="favorite"
-                        type="checkbox"
-                    >
-                    Favorite
-                </label>
+                        <button id="cancel-add-entry-button" type="button">Cancel</button>
+                    </div>
+                </form>
+            </div>
 
-
-                <div class="form-actions">
-                    <button type="submit">
-                        Save Password
-                    </button>
-
-                    <button
-                        id="cancel-add-entry-button"
-                        type="button"
-                    >
-                        Cancel
-                    </button>
-                </div>
-            </form>
-
-
-            <div
-                id="dashboard-message"
-                role="status"
-                aria-live="polite"
-                aria-atomic="true"
-            >
+            <div id="dashboard-message" role="status" aria-live="polite" aria-atomic="true">
                 Loading password entries...
             </div>
 
-
-            <div
-                id="entry-list"
-                class="entry-list"
-            ></div>
-
+            <div id="entry-list" class="entry-list"></div>
 
             <div id="empty-vault-message" hidden>
+                <i id="empty-state-icon" data-lucide="key-round" aria-hidden="true"></i>
 
-                <i
-                    id="empty-state-icon"
-                    data-lucide="key-round"
-                    aria-hidden="true"
-                ></i>
-
-                <h2 id="empty-state-title">
-                    Your vault is empty
-                </h2>
+                <h2 id="empty-state-title">Your vault is empty</h2>
 
                 <p id="empty-state-description">
                     Add your first password entry to get started.
                 </p>
-
             </div>
-
         </section>
     </main>
 
-<script src="{{ url_for('static', filename='js/lucide.js') }}"></script>
-<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/lucide.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 
 </html>
