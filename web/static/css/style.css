@@ -1503,3 +1503,365 @@ body.modal-open {
     background: #f0fdfa;
     color: #0f766e;
 }
+
+/* =========================================================
+   Frontend Redesign - Theme Controls
+   ========================================================= */
+
+.theme-toggle {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #ffffff;
+    color: #64748b;
+    transition:
+        background-color 0.2s ease,
+        color 0.2s ease;
+}
+
+.theme-toggle:hover {
+    background: #f1f5f9;
+    color: #0f766e;
+}
+
+.theme-toggle svg {
+    width: 18px;
+    height: 18px;
+}
+
+.startup-theme-toggle {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 10;
+}
+
+body:has(#startup-card[hidden]) .startup-theme-toggle {
+    display: none;
+}
+
+/* =========================================================
+   Frontend Redesign - Dark Mode
+   ========================================================= */
+
+:root[data-theme="dark"] {
+    --page-bg: #020617;
+    --surface: #0f172a;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --border: #334155;
+    --primary: #0d9488;
+
+    color-scheme: dark;
+}
+
+[data-theme="dark"] body {
+    background: #020617;
+    color: #f1f5f9;
+}
+
+[data-theme="dark"] .theme-toggle {
+    background: #0f172a;
+    border-color: #334155;
+    color: #fbbf24;
+}
+
+[data-theme="dark"] .theme-toggle:hover {
+    background: #1e293b;
+}
+
+[data-theme="dark"]
+.vault-container:has(#startup-card:not([hidden])) {
+    background: #020617;
+}
+
+[data-theme="dark"] #startup-card {
+    background: #0f172a;
+    border-color: #1e293b;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+}
+
+/* Dark mode - Authentication */
+
+[data-theme="dark"] #startup-card .subtitle,
+[data-theme="dark"] #startup-card form label {
+    color: #94a3b8;
+}
+
+[data-theme="dark"] #startup-card form input {
+    background: #1e293b;
+    border-color: #334155;
+    color: #f1f5f9;
+}
+
+[data-theme="dark"] #startup-card input::placeholder {
+    color: #64748b;
+}
+
+[data-theme="dark"] .vault-security-footer {
+    border-color: #334155;
+    color: #94a3b8;
+}
+
+[data-theme="dark"] #status-message,
+[data-theme="dark"] #dashboard-message {
+    background: #172554;
+    border-color: #1e3a8a;
+    color: #bfdbfe;
+}
+
+/* Dark mode - Dashboard */
+
+[data-theme="dark"] .dashboard-header h1 {
+    color: #f1f5f9;
+}
+
+[data-theme="dark"] .dashboard-header .subtitle {
+    color: #94a3b8;
+}
+
+[data-theme="dark"] .entry-count-badge {
+    background: #1e293b;
+    color: #cbd5e1;
+}
+
+[data-theme="dark"] #entry-search {
+    background: #0f172a;
+    border-color: #334155;
+    color: #f1f5f9;
+}
+
+[data-theme="dark"] #entry-search::placeholder {
+    color: #64748b;
+}
+
+[data-theme="dark"] .entry-filters {
+    background: #0f172a;
+    border-color: #334155;
+}
+
+[data-theme="dark"] .filter-button {
+    color: #94a3b8;
+}
+
+[data-theme="dark"] .filter-button:hover {
+    background: #1e293b;
+    color: #f1f5f9;
+}
+
+[data-theme="dark"] .filter-button.active {
+    background: #0f766e;
+    color: #ffffff;
+}
+
+[data-theme="dark"] #lock-vault-button {
+    background: #0f172a;
+    border-color: #334155;
+    color: #fb7185;
+}
+
+[data-theme="dark"] #lock-vault-button:hover {
+    background: #4c0519;
+}
+
+/* Dark mode - Password cards */
+
+[data-theme="dark"] .entry-card {
+    background: #0f172a;
+    border-color: #334155;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+[data-theme="dark"] .entry-card:hover {
+    border-color: #0d9488;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+}
+
+[data-theme="dark"] .entry-card h2 {
+    color: #f1f5f9;
+}
+
+[data-theme="dark"] .entry-website,
+[data-theme="dark"] .entry-notes,
+[data-theme="dark"] .entry-label {
+    color: #94a3b8;
+}
+
+[data-theme="dark"] .service-icon {
+    background: #134e4a;
+}
+
+[data-theme="dark"] .service-icon-default {
+    color: #5eead4;
+}
+
+[data-theme="dark"] .entry-credentials {
+    background: #020617;
+    border-color: #1e293b;
+}
+
+[data-theme="dark"] .entry-credentials .entry-label {
+    color: #94a3b8;
+}
+
+[data-theme="dark"] .entry-credentials .entry-username,
+[data-theme="dark"] .entry-credentials .entry-password {
+    color: #cbd5e1;
+}
+
+[data-theme="dark"] .entry-password-label {
+    border-color: #334155;
+}
+
+[data-theme="dark"] .entry-actions::before {
+    background: #334155;
+}
+
+[data-theme="dark"] .icon-button {
+    color: #94a3b8;
+}
+
+[data-theme="dark"] .icon-button:hover {
+    background: #1e293b;
+    color: #5eead4;
+}
+
+[data-theme="dark"] .favorite-button.is-favorite {
+    color: #f59e0b;
+}
+
+[data-theme="dark"] .favorite-button:hover {
+    background: #422006;
+    color: #fbbf24;
+}
+
+[data-theme="dark"] .delete-icon-button:hover {
+    background: #4c0519;
+    color: #fb7185;
+}
+
+/* Dark mode - Password modal */
+
+[data-theme="dark"] .entry-modal {
+    background: rgba(0, 0, 0, 0.65);
+}
+
+[data-theme="dark"] #entry-modal #add-entry-form {
+    background: #0f172a;
+    border-color: #334155;
+}
+
+[data-theme="dark"] #add-entry-form .modal-header h2 {
+    color: #f1f5f9;
+}
+
+[data-theme="dark"] #add-entry-form label {
+    color: #cbd5e1;
+}
+
+[data-theme="dark"] #add-entry-form input[type="text"],
+[data-theme="dark"] #add-entry-form input[type="url"],
+[data-theme="dark"] #add-entry-form input[type="password"],
+[data-theme="dark"] #add-entry-form textarea {
+    background: #1e293b;
+    border-color: #334155;
+    color: #f1f5f9;
+}
+
+[data-theme="dark"] #add-entry-form input::placeholder,
+[data-theme="dark"] #add-entry-form textarea::placeholder {
+    color: #64748b;
+}
+
+[data-theme="dark"] #generate-password-button {
+    color: #5eead4;
+}
+
+[data-theme="dark"] #cancel-add-entry-button {
+    background: #1e293b;
+    color: #cbd5e1;
+}
+
+[data-theme="dark"] #cancel-add-entry-button:hover {
+    background: #334155;
+}
+
+[data-theme="dark"] .entry-form-message {
+    background: #1e293b;
+    border-color: #334155;
+    color: #cbd5e1;
+}
+
+[data-theme="dark"] .entry-form-message.is-error {
+    background: #4c0519;
+    border-color: #881337;
+    color: #fda4af;
+}
+
+[data-theme="dark"] .entry-form-message.is-success {
+    background: #042f2e;
+    border-color: #115e59;
+    color: #5eead4;
+}
+
+/* Dark mode - Empty states */
+
+[data-theme="dark"] #empty-vault-message {
+    border-color: #334155;
+    background: transparent;
+}
+
+[data-theme="dark"] #empty-vault-message h2 {
+    color: #cbd5e1;
+}
+
+[data-theme="dark"] #empty-vault-message p {
+    color: #94a3b8;
+}
+
+/* Dark mode - Final contrast improvements */
+
+[data-theme="dark"] img.service-icon {
+    background: #e2e8f0;
+}
+
+[data-theme="dark"] .entry-card .entry-actions
+button[aria-label^="Edit"] {
+    color: #94a3b8;
+}
+
+[data-theme="dark"] .entry-card .entry-actions
+button[aria-label^="Edit"]:hover {
+    background: #1e293b;
+    color: #5eead4;
+}
+
+[data-theme="dark"] .entry-card .entry-actions
+.delete-icon-button {
+    color: #fb7185;
+}
+
+[data-theme="dark"] #entry-search::placeholder,
+[data-theme="dark"] #startup-card input::placeholder,
+[data-theme="dark"] #add-entry-form input::placeholder,
+[data-theme="dark"] #add-entry-form textarea::placeholder {
+    color: #94a3b8;
+}
+
+[data-theme="dark"] #startup-card .vault-brand-text .subtitle {
+    color: #94a3b8;
+}
+
+[data-theme="dark"] #startup-card #unlock-password::placeholder {
+    color: #94a3b8;
+    opacity: 1;
+}
+
+[data-theme="dark"] #startup-card .password-toggle {
+    color: #94a3b8;
+}

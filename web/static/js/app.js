@@ -41,6 +41,10 @@ const toggleEntryPassword = document.querySelector("#toggle-entry-password");
 
 const entryFormMessage = document.querySelector("#entry-form-message");
 
+const startupThemeButton = document.querySelector("#startup-theme-button");
+
+const dashboardThemeButton = document.querySelector("#dashboard-theme-button");
+
 let activeFilter = "all";
 
 let csrfToken = null;
@@ -1111,6 +1115,51 @@ async function lockVault() {
   }
 }
 
+// Applies the selected color theme.
+function applyTheme(theme) {
+  const isDark = theme === "dark";
+
+  document.documentElement.dataset.theme = isDark ? "dark" : "light";
+
+  const icon = isDark ? "sun" : "moon";
+
+  const label = isDark ? "Switch to light mode" : "Switch to dark mode";
+
+  [startupThemeButton, dashboardThemeButton].forEach((button) => {
+    setButtonIcon(button, icon);
+    button.setAttribute("aria-label", label);
+    button.title = label;
+  });
+}
+
+// Switches between light and dark mode.
+function toggleTheme() {
+  const currentTheme = document.documentElement.dataset.theme;
+
+  const newTheme = currentTheme === "dark" ? "light" : "dark";
+
+  applyTheme(newTheme);
+
+  try {
+    localStorage.setItem("my-vault-theme", newTheme);
+  } catch {
+    // Continue if browser storage is unavailable.
+  }
+}
+
+// Restores the saved theme preference.
+function initializeTheme() {
+  let savedTheme = "light";
+
+  try {
+    savedTheme = localStorage.getItem("my-vault-theme") || "light";
+  } catch {
+    // Use light mode if browser storage is unavailable.
+  }
+
+  applyTheme(savedTheme);
+}
+
 // Connect page controls to their event handlers.
 createForm.addEventListener("submit", createVault);
 
@@ -1239,7 +1288,12 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
+startupThemeButton.addEventListener("click", toggleTheme);
+
+dashboardThemeButton.addEventListener("click", toggleTheme);
+
 document.addEventListener("DOMContentLoaded", () => {
   lucide.createIcons();
+  initializeTheme();
   loadVaultStatus();
 });
