@@ -196,6 +196,154 @@ Important design choices include:
 - Sensitive operations use POST, PUT, or DELETE requests
 - Web tests use temporary vault files rather than the real vault
 
+### Browser Session Security
+
+The My Vault web interface uses authenticated browser sessions in addition to the encrypted vault state.
+
+A browser is allowed to access sensitive vault operations only when:
+
+- The vault is unlocked.
+- The browser has an authenticated session.
+- The browser session matches the currently active My Vault session.
+- The session has not exceeded the inactivity timeout.
+
+#### Single Active Browser Session
+
+My Vault currently supports one active authenticated browser session at a time.
+
+When another browser, private window, or incognito session successfully unlocks the vault, it becomes the new active session.
+
+The previous browser session is invalidated.
+
+Example:
+
+```text
+Browser A unlocks My Vault
+        ↓
+Browser A becomes the active session
+
+Browser B unlocks My Vault
+        ↓
+Browser B becomes the active session
+        ↓
+Browser A session becomes invalid
+```
+
+If Browser A tries to access the vault again, it is returned to the unlock screen and must enter the master password again.
+
+This behavior matches the current single-user vault design.
+
+#### Automatic Lock After Inactivity
+
+My Vault enforces a 10-minute inactivity timeout for authenticated browser sessions.
+
+Activity on protected vault endpoints refreshes the session activity timer.
+
+When a request is processed after the inactivity timeout has been exceeded and the active session is still identifiable:
+
+1. The browser session is invalidated.
+2. The active session identifier is cleared.
+3. The `VaultManager` is locked.
+4. References to the decrypted vault state and active encryption key are released.
+5. The frontend returns to the unlock screen when it receives a locked-session response.
+
+The master password must then be entered again to continue using the vault.
+
+The timeout is enforced server-side during request processing rather than by a dedicated background timer.
+
+#### Session Cookie Security
+
+Flask session cookies are configured with:
+
+```text
+Secure
+HttpOnly
+SameSite=Strict
+```
+
+The session cookie does not contain:
+
+- The master password.
+- The encryption key.
+- Decrypted vault contents.
+- Saved account passwords.
+
+A random session identifier is generated after a successful unlock.
+
+The browser session identifier must match the active server-side session identifier before protected vault operations are allowed.
+
+The Flask session signing secret is generated when the application starts. Restarting the My Vault service therefore invalidates existing browser sessions.
+
+#### Cross-Site Request Forgery (CSRF) Protection
+
+My Vault implements CSRF protection to prevent unauthorized state-changing requests from external websites.
+
+A cryptographically secure random CSRF token is generated when:
+
+- The user successfully unlocks the vault.
+- The user creates a new encrypted vault.
+
+The token is associated with the authenticated browser session.
+
+The frontend includes the token in protected requests using the following HTTP header:
+
+```text
+X-CSRF-Token
+```
+
+CSRF protection is enforced for the following operations:
+
+| Operation    | HTTP Method | Endpoint                        |
+| ------------ | ----------- | ------------------------------- |
+| Lock vault   | POST        | `/api/vault/lock`               |
+| Create entry | POST        | `/api/vault/entries`            |
+| Update entry | PUT         | `/api/vault/entries/<entry_id>` |
+| Delete entry | DELETE      | `/api/vault/entries/<entry_id>` |
+
+The server validates the supplied token using Python's `secrets.compare_digest()` function.
+
+Requests containing a missing or invalid CSRF token are rejected with:
+
+```text
+HTTP 403 Forbidden
+```
+
+CSRF tokens are associated with the active authenticated session and replaced when a new session is established.
+
+The frontend clears its CSRF token when the vault is locked or the browser session becomes invalid.
+
+This protection works alongside authenticated sessions, secure cookies, HTTPS, and single-active-session enforcement.
+
+#### Protected Vault Operations
+
+The following vault operations require a valid active browser session:
+
+```text
+List password entries
+Create password entries
+Update password entries
+Delete password entries
+Reveal passwords
+Copy passwords
+```
+
+If the browser session expires or is replaced by another browser session, the web interface automatically returns to the unlock screen.
+
+#### First-Time Vault Setup
+
+If no vault exists, the web interface displays the Create Vault form.
+
+The user must enter and confirm a master password before the encrypted vault is created.
+
+After successful vault creation:
+
+1. The encrypted vault is created.
+2. The browser receives an authenticated session.
+3. The new browser session becomes the active My Vault session.
+4. The vault dashboard becomes available.
+
+The master password itself is not stored by My Vault.
+
 ---
 
 ## Important Security Disclaimer
