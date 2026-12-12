@@ -444,7 +444,7 @@ function createEntryCard(entry) {
         serviceIcon.innerHTML =
             '<i data-lucide="globe"></i>';
 
-        card.appendChild(serviceIcon);
+        heading.appendChild(serviceIcon);
 
     } else {
         const serviceIcon =
@@ -458,25 +458,89 @@ function createEntryCard(entry) {
 
         serviceIcon.alt = "";
 
-        card.appendChild(serviceIcon);
+        heading.appendChild(serviceIcon);
     }
 
 
     heading.appendChild(title);
 
 
-    if (entry.favorite) {
-        const favorite =
-            document.createElement("span");
+    const favoriteButton =
+        document.createElement("button");
 
-        favorite.className =
-            "favorite-badge";
+    favoriteButton.type = "button";
 
-        favorite.textContent =
-            "★ Favorite";
+    favoriteButton.className = entry.favorite
+        ? "icon-button favorite-button is-favorite"
+        : "icon-button favorite-button";
 
-        heading.appendChild(favorite);
-    }
+    favoriteButton.title = entry.favorite
+        ? "Remove from Favorites"
+        : "Add to Favorites";
+
+    favoriteButton.setAttribute(
+        "aria-label",
+        favoriteButton.title
+    );
+
+    favoriteButton.setAttribute(
+        "aria-pressed",
+        String(Boolean(entry.favorite))
+    );
+
+    favoriteButton.innerHTML =
+        '<i data-lucide="star"></i>';
+
+    favoriteButton.addEventListener(
+        "click",
+        async () => {
+            favoriteButton.disabled = true;
+
+            try {
+                const response = await fetch(
+                    `/api/vault/entries/${entry.id}`,
+                    {
+                        method: "PUT",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "X-CSRF-Token": csrfToken,
+                        },
+                        body: JSON.stringify({
+                            title: entry.title,
+                            website: entry.website,
+                            username: entry.username,
+                            password: "",
+                            notes: entry.notes,
+                            favorite: !entry.favorite,
+                        }),
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    if (handleLockedResponse(response, data)) {
+                        return;
+                    }
+
+                    throw new Error(
+                        data.error ||
+                        "Unable to update favorite."
+                    );
+                }
+
+                await loadVaultEntries();
+
+            } catch (error) {
+                showDashboardMessage(error.message);
+
+            } finally {
+                favoriteButton.disabled = false;
+            }
+        }
+    );
+
+    heading.appendChild(favoriteButton);
 
 
     const website =
@@ -511,8 +575,64 @@ function createEntryCard(entry) {
 
     card.appendChild(heading);
     card.appendChild(website);
-    card.appendChild(usernameLabel);
-    card.appendChild(username);
+
+    const credentialsBox =
+            document.createElement("div");
+
+        credentialsBox.className =
+            "entry-credentials";
+
+        const usernameRow =
+        document.createElement("div");
+
+    usernameRow.className = "entry-username-row";
+
+    const copyUsernameButton =
+        document.createElement("button");
+
+    copyUsernameButton.type = "button";
+    copyUsernameButton.className = "icon-button";
+    copyUsernameButton.title = "Copy username";
+
+    copyUsernameButton.setAttribute(
+        "aria-label",
+        `Copy username for ${entry.title}`
+    );
+
+    copyUsernameButton.innerHTML =
+        '<i data-lucide="copy"></i>';
+
+    copyUsernameButton.disabled = !entry.username;
+
+    copyUsernameButton.addEventListener(
+        "click",
+        async () => {
+            try {
+                await navigator.clipboard.writeText(
+                    entry.username
+                );
+
+                showDashboardMessage("Username copied.");
+
+                setTimeout(() => {
+                    clearDashboardMessage();
+                }, 2000);
+
+            } catch (error) {
+                showDashboardMessage(
+                    "Unable to copy username."
+                );
+            }
+        }
+    );
+
+    usernameRow.appendChild(username);
+    usernameRow.appendChild(copyUsernameButton);
+
+    credentialsBox.appendChild(usernameLabel);
+    credentialsBox.appendChild(usernameRow);
+
+    card.appendChild(credentialsBox);
 
 
     if (entry.notes) {
@@ -874,21 +994,31 @@ function createEntryCard(entry) {
     );
 
 
-    card.appendChild(
-        passwordArea
-    );
+    const passwordLabel =
+        document.createElement("span");
 
-    card.appendChild(
-        deleteButton
-    );
+    passwordLabel.className =
+        "entry-label entry-password-label";
 
-    card.appendChild(
-        editButton
-    );
+    passwordLabel.textContent = "Password";
+
+    credentialsBox.appendChild(passwordLabel);
+    credentialsBox.appendChild(passwordArea);
+
+    const actionToolbar =
+        document.createElement("div");
+
+    actionToolbar.className =
+        "entry-actions";
+
+    actionToolbar.appendChild(editButton);
+    actionToolbar.appendChild(deleteButton);
+
+    card.appendChild(actionToolbar);
 
 
-    return card;
-}
+        return card;
+    }
 
 // Renders password entries in the dashboard.
 function renderEntries(entries) {

@@ -883,3 +883,296 @@ body {
         flex: 1;
     }
 }
+
+/* =========================================================
+   Frontend Redesign - Password Cards
+   ========================================================= */
+
+.entry-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    align-items: stretch;
+}
+
+.entry-card {
+    min-width: 0;
+    padding: 20px 18px 64px;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    background: #ffffff;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    transition:
+        transform 0.16s ease,
+        box-shadow 0.16s ease,
+        border-color 0.16s ease;
+}
+
+.entry-card:hover {
+    transform: translateY(-2px);
+    border-color: #99f6e4;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.07);
+}
+
+.entry-card h2 {
+    color: #0f172a;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.entry-website {
+    color: #64748b;
+    font-size: 0.8rem;
+}
+
+.entry-label {
+    color: #94a3b8;
+    font-size: 0.65rem;
+    letter-spacing: 0.05em;
+}
+
+.entry-username {
+    color: #334155;
+    font-weight: 500;
+}
+
+.entry-notes {
+    color: #64748b;
+    line-height: 1.5;
+}
+
+.favorite-badge {
+    color: #d97706;
+}
+
+.icon-button {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    color: #64748b;
+}
+
+.icon-button:hover {
+    background: #f1f5f9;
+    color: #0f766e;
+}
+
+@media (max-width: 900px) {
+    .entry-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .entry-list {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .entry-card {
+        transition: none;
+    }
+
+    .entry-card:hover {
+        transform: none;
+    }
+}
+
+/* Password card header layout */
+
+.entry-card-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 0;
+    margin-bottom: 12px;
+    padding-right: 70px;
+}
+
+.service-icon {
+    position: static;
+    flex-shrink: 0;
+    width: 42px;
+    height: 42px;
+    padding: 8px;
+    border-radius: 12px;
+    background: #f0fdfa;
+    object-fit: contain;
+}
+
+.service-icon-default {
+    color: #0f766e;
+}
+
+.service-icon-default svg {
+    width: 24px;
+    height: 24px;
+}
+
+.entry-card-header h2 {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+/* Password card credentials container */
+
+.entry-credentials {
+    margin-top: 14px;
+    padding: 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #f8fafc;
+}
+
+.entry-credentials .entry-label {
+    margin-top: 0;
+    margin-bottom: 5px;
+    color: #64748b;
+    font-size: 0.65rem;
+}
+
+.entry-credentials .entry-username {
+    font-size: 0.85rem;
+    color: #334155;
+}
+
+.entry-credentials .entry-password-label {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid #e2e8f0;
+}
+
+.entry-credentials .entry-password-area {
+    position: static;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+}
+
+.entry-credentials .entry-password {
+    color: #334155;
+    font-family: monospace;
+    font-size: 0.85rem;
+}
+
+/* Password card action toolbar */
+
+.entry-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 18px;
+}
+
+.entry-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-top: auto;
+    padding-top: 12px;
+}
+
+.entry-actions::before {
+    content: "";
+    flex: 1;
+    height: 1px;
+    margin-right: 8px;
+    background: #e2e8f0;
+}
+
+.entry-card .entry-actions button[aria-label^="Edit"],
+.entry-card .entry-actions button[aria-label^="Delete"] {
+    position: static;
+}
+
+.entry-actions .icon-button {
+    width: 32px;
+    height: 32px;
+}
+
+.entry-actions .icon-button svg {
+    width: 16px;
+    height: 16px;
+}
+
+.entry-actions .delete-icon-button {
+    color: #64748b;
+}
+
+.entry-actions .delete-icon-button:hover {
+    background: #fff1f2;
+    color: #e11d48;
+}
+
+/* Username copy button */
+
+.entry-username-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.entry-username-row .entry-username {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.entry-username-row .icon-button {
+    flex-shrink: 0;
+}
+
+.entry-username-row .icon-button svg {
+    width: 16px;
+    height: 16px;
+}
+
+.entry-username-row .icon-button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* Interactive favorite star */
+
+.entry-card-header {
+    padding-right: 0;
+}
+
+.entry-card-header h2 {
+    flex: 1;
+    min-width: 0;
+}
+
+.favorite-button {
+    flex-shrink: 0;
+    margin-left: auto;
+    color: #94a3b8;
+}
+
+.favorite-button svg {
+    width: 19px;
+    height: 19px;
+}
+
+.favorite-button:hover {
+    color: #d97706;
+    background: #fffbeb;
+}
+
+.favorite-button.is-favorite {
+    color: #d97706;
+}
+
+.favorite-button.is-favorite svg {
+    fill: #f59e0b;
+}
+
+.favorite-button:disabled {
+    opacity: 0.5;
+    cursor: wait;
+}
