@@ -80,14 +80,25 @@
                     Master password
                 </label>
 
-                <input
-                    id="unlock-password"
-                    name="password"
-                    type="password"
-                    placeholder="Enter your master password"
-                    required
-                    autocomplete="current-password"
-                >
+                <div class="master-password-wrapper">
+                     <input
+                         id="unlock-password"
+                         name="password"
+                         type="password"
+                         placeholder="Enter your master password"
+                         required
+                         autocomplete="current-password"
+                     >
+
+                     <button
+                         id="toggle-master-password"
+                         class="password-toggle"
+                         type="button"
+                         aria-label="Show master password"
+                     >
+                         <i data-lucide="eye"></i>
+                     </button>
+                 </div>
 
                 <button type="submit">
                     Unlock Vault

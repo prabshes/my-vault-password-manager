@@ -405,6 +405,7 @@ function handleLockedResponse(response, data) {
     }
 
     passwordInput.value = "";
+    resetMasterPasswordVisibility();
     passwordInput.focus();
 
     return true;
@@ -1034,6 +1035,7 @@ async function unlockVault(event) {
         csrfToken = data.csrf_token;
 
         passwordInput.value = "";
+        resetMasterPasswordVisibility();
 
         showDashboard();
 
@@ -1155,6 +1157,7 @@ async function lockVault() {
         createForm.hidden = true;
 
         passwordInput.value = "";
+        resetMasterPasswordVisibility();
         passwordInput.focus();
 
     } catch (error) {
@@ -1206,6 +1209,44 @@ document
         "click",
         lockVault
     );
+
+// Toggles master password visibility.
+const toggleMasterPassword = document.querySelector(
+    "#toggle-master-password"
+);
+
+toggleMasterPassword.addEventListener("click", () => {
+    const isHidden = passwordInput.type === "password";
+
+    passwordInput.type = isHidden ? "text" : "password";
+
+    setButtonIcon(
+        toggleMasterPassword,
+        isHidden ? "eye-off" : "eye"
+    );
+
+    toggleMasterPassword.setAttribute(
+        "aria-label",
+        isHidden
+            ? "Hide master password"
+            : "Show master password"
+    );
+});
+
+// Resets master password visibility to hidden.
+function resetMasterPasswordVisibility() {
+    passwordInput.type = "password";
+
+    setButtonIcon(
+        toggleMasterPassword,
+        "eye"
+    );
+
+    toggleMasterPassword.setAttribute(
+        "aria-label",
+        "Show master password"
+    );
+}
 
 document.addEventListener(
     "DOMContentLoaded",
