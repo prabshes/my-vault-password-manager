@@ -1050,3 +1050,135 @@ def test_lock_endpoint_rejects_unauthenticated_browser_session(tmp_path):
     assert data["success"] is False
     assert data["error"] == "The vault session is locked."
     assert vault_manager.is_unlocked is True
+
+
+def test_vault_timeout_without_session_cookie(tmp_path, monkeypatch):
+    vault_path = tmp_path / "vault.dat"
+    master_password = "correct-horse-test"
+
+    app = create_app(vault_path)
+    app.config["TESTING"] = True
+
+    vault_manager = app.extensions["vault_manager"]
+    vault_manager.create_vault(master_password)
+
+    current_time = 1_000_000.0
+
+    monkeypatch.setattr(
+        "web.routes.time",
+        lambda: current_time,
+    )
+
+    client_a = app.test_client()
+    client_b = app.test_client()
+
+    unlock_client(client_a, master_password)
+
+    assert vault_manager.is_unlocked is True
+
+    # Simulate more than 10 minutes of inactivity.
+    current_time += 601
+
+    # Client B has no authenticated session cookie.
+    response = client_b.get("/api/vault/status")
+
+    assert response.status_code == 200
+    assert response.get_json()["is_unlocked"] is False
+
+    assert vault_manager.is_unlocked is False
+    assert app.extensions["active_session_id"] is None
+    assert app.extensions["last_activity"] is None
+
+
+def test_stale_session_cannot_extend_active_session(tmp_path, monkeypatch):
+    vault_path = tmp_path / "vault.dat"
+    master_password = "correct-horse-test"
+
+    app = create_app(vault_path)
+    app.config["TESTING"] = True
+
+    vault_manager = app.extensions["vault_manager"]
+    vault_manager.create_vault(master_password)
+
+    current_time = 1_000_000.0
+
+    monkeypatch.setattr(
+        "web.routes.time",
+        lambda: current_time,
+    )
+
+    client_a = app.test_client()
+    client_b = app.test_client()
+
+    unlock_client(client_a, master_password)
+
+    current_time += 10
+
+    unlock_client(client_b, master_password)
+
+    active_session_id = app.extensions["active_session_id"]
+    last_activity = app.extensions["last_activity"]
+
+    current_time += 100
+
+    # Browser A is no longer the active session.
+    response = client_a.get("/api/vault/entries")
+
+    assert response.status_code == 423
+    assert vault_manager.is_unlocked is True
+
+    assert app.extensions["active_session_id"] == active_session_id
+    assert app.extensions["last_activity"] == last_activity
+
+
+def test_stale_session_cannot_lock_active_vault(tmp_path):
+    vault_path = tmp_path / "vault.dat"
+    master_password = "correct-horse-test"
+
+    app = create_app(vault_path)
+    app.config["TESTING"] = True
+
+    vault_manager = app.extensions["vault_manager"]
+    vault_manager.create_vault(master_password)
+
+    client_a = app.test_client()
+    client_b = app.test_client()
+
+    csrf_token_a = unlock_client(client_a, master_password)
+
+    csrf_token_b = unlock_client(client_b, master_password)
+
+    active_session_id = app.extensions["active_session_id"]
+    last_activity = app.extensions["last_activity"]
+
+    # Browser A attempts to lock the vault.
+    response = client_a.post(
+        "/api/vault/lock",
+        headers={
+            "X-CSRF-Token": csrf_token_a,
+        },
+    )
+
+    assert response.status_code == 423
+
+    # Browser B must remain authenticated.
+    assert vault_manager.is_unlocked is True
+    assert app.extensions["active_session_id"] == active_session_id
+    assert app.extensions["last_activity"] == last_activity
+
+    response = client_b.get("/api/vault/entries")
+
+    assert response.status_code == 200
+
+    # The active browser can still lock the vault.
+    response = client_b.post(
+        "/api/vault/lock",
+        headers={
+            "X-CSRF-Token": csrf_token_b,
+        },
+    )
+
+    assert response.status_code == 200
+    assert vault_manager.is_unlocked is False
+    assert app.extensions["active_session_id"] is None
+    assert app.extensions["last_activity"] is None

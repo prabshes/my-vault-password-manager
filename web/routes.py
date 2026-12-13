@@ -27,10 +27,10 @@ def _start_authenticated_session() -> str:
     session["authenticated"] = True
     session["session_id"] = session_id
     session["csrf_token"] = csrf_token
-    session["last_activity"] = time()
     session.permanent = True
 
     current_app.extensions["active_session_id"] = session_id
+    current_app.extensions["last_activity"] = time()
 
     return csrf_token
 
@@ -47,37 +47,60 @@ def _csrf_token_is_valid() -> bool:
     return secrets.compare_digest(request_token, session_token)
 
 
+def _lock_active_vault() -> None:
+    """Lock the vault and clear server-side session state."""
+
+    vault_manager = current_app.extensions["vault_manager"]
+
+    vault_manager.lock()
+
+    current_app.extensions["active_session_id"] = None
+    current_app.extensions["last_activity"] = None
+
+
+def _enforce_session_timeout() -> bool:
+    """Lock an expired active session independently of its browser cookie."""
+
+    active_session_id = current_app.extensions.get("active_session_id")
+
+    last_activity = current_app.extensions.get("last_activity")
+
+    if active_session_id is None:
+        return False
+
+    if last_activity is None or time() - last_activity >= SESSION_TIMEOUT_SECONDS:
+        _lock_active_vault()
+        return True
+
+    return False
+
+
 def _session_is_authenticated() -> bool:
     """Validate the browser session and enforce inactivity timeout."""
+
+    _enforce_session_timeout()
 
     if not session.get("authenticated", False):
         return False
 
     session_id = session.get("session_id")
+
     active_session_id = current_app.extensions.get("active_session_id")
 
     if not session_id or session_id != active_session_id:
         session.clear()
         return False
 
-    last_activity = session.get("last_activity")
-
-    if last_activity is None:
-        session.clear()
-        return False
-
-    current_time = time()
-
-    if current_time - last_activity > SESSION_TIMEOUT_SECONDS:
-        vault_manager = current_app.extensions["vault_manager"]
-        vault_manager.lock()
-        current_app.extensions["active_session_id"] = None
-        session.clear()
-        return False
-
-    session["last_activity"] = current_time
+    current_app.extensions["last_activity"] = time()
 
     return True
+
+
+@web_blueprint.before_request
+def check_vault_timeout():
+    """Enforce vault inactivity timeout before processing requests."""
+
+    _enforce_session_timeout()
 
 
 @web_blueprint.get("/")
@@ -239,8 +262,9 @@ def lock_vault():
         )
 
     vault_manager = current_app.extensions["vault_manager"]
-    vault_manager.lock()
-    current_app.extensions["active_session_id"] = None
+
+    _lock_active_vault()
+
     session.clear()
 
     return jsonify(

@@ -26,6 +26,7 @@ def create_app(vault_path: str | Path = DEFAULT_VAULT_PATH) -> Flask:
 
     app.extensions["vault_manager"] = VaultManager(vault_path)
     app.extensions["active_session_id"] = None
+    app.extensions["last_activity"] = None
 
     from web.routes import web_blueprint
 
