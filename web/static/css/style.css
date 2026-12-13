@@ -1865,3 +1865,18 @@ button[aria-label^="Edit"]:hover {
 [data-theme="dark"] #startup-card .password-toggle {
     color: #94a3b8;
 }
+
+/* Mobile touch target improvements */
+
+@media (pointer: coarse) {
+    .entry-card .icon-button,
+    #close-entry-modal {
+        width: 44px;
+        height: 44px;
+    }
+
+    .theme-toggle {
+        width: 44px;
+        height: 44px;
+    }
+}
