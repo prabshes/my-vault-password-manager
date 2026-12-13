@@ -951,7 +951,7 @@ def test_vault_session_expires_after_inactivity(tmp_path, monkeypatch):
     current_time = 1_000_000.0
 
     monkeypatch.setattr(
-        "web.routes.time",
+        "web.routes.monotonic",
         lambda: current_time,
     )
 
@@ -1065,7 +1065,7 @@ def test_vault_timeout_without_session_cookie(tmp_path, monkeypatch):
     current_time = 1_000_000.0
 
     monkeypatch.setattr(
-        "web.routes.time",
+        "web.routes.monotonic",
         lambda: current_time,
     )
 
@@ -1103,7 +1103,7 @@ def test_stale_session_cannot_extend_active_session(tmp_path, monkeypatch):
     current_time = 1_000_000.0
 
     monkeypatch.setattr(
-        "web.routes.time",
+        "web.routes.monotonic",
         lambda: current_time,
     )
 

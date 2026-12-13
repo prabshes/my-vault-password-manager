@@ -7,8 +7,18 @@ from flask import (
     session,
 )
 
+from flask import (
+    Blueprint,
+    current_app,
+    g,
+    jsonify,
+    render_template,
+    request,
+    session,
+)
+
 import secrets
-from time import time
+from time import monotonic
 from core.exceptions import EntryNotFoundError, VaultLockedError
 
 web_blueprint = Blueprint("web", __name__)
@@ -30,7 +40,7 @@ def _start_authenticated_session() -> str:
     session.permanent = True
 
     current_app.extensions["active_session_id"] = session_id
-    current_app.extensions["last_activity"] = time()
+    current_app.extensions["last_activity"] = monotonic()
 
     return csrf_token
 
@@ -68,7 +78,7 @@ def _enforce_session_timeout() -> bool:
     if active_session_id is None:
         return False
 
-    if last_activity is None or time() - last_activity >= SESSION_TIMEOUT_SECONDS:
+    if last_activity is None or monotonic() - last_activity >= SESSION_TIMEOUT_SECONDS:
         _lock_active_vault()
         return True
 
@@ -91,16 +101,29 @@ def _session_is_authenticated() -> bool:
         session.clear()
         return False
 
-    current_app.extensions["last_activity"] = time()
+    current_app.extensions["last_activity"] = monotonic()
 
     return True
 
 
 @web_blueprint.before_request
 def check_vault_timeout():
-    """Enforce vault inactivity timeout before processing requests."""
+    """Synchronize vault requests and enforce inactivity timeout."""
+
+    vault_lock = current_app.extensions["vault_lock"]
+
+    vault_lock.acquire()
+    g.vault_lock_acquired = True
 
     _enforce_session_timeout()
+
+
+@web_blueprint.teardown_request
+def release_vault_lock(error=None):
+    """Release the synchronization lock after request processing."""
+
+    if g.pop("vault_lock_acquired", False):
+        current_app.extensions["vault_lock"].release()
 
 
 @web_blueprint.get("/")

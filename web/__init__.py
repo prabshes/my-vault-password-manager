@@ -1,5 +1,5 @@
 from pathlib import Path
-
+from threading import RLock
 from flask import Flask
 
 from core.constants import DEFAULT_VAULT_PATH
@@ -27,6 +27,7 @@ def create_app(vault_path: str | Path = DEFAULT_VAULT_PATH) -> Flask:
     app.extensions["vault_manager"] = VaultManager(vault_path)
     app.extensions["active_session_id"] = None
     app.extensions["last_activity"] = None
+    app.extensions["vault_lock"] = RLock()
 
     from web.routes import web_blueprint
 
