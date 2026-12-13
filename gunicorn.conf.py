@@ -4,6 +4,7 @@ worker_class = "sync"
 timeout = 30
 accesslog = "-"
 errorlog = "-"
+control_socket_disable = True
 
 
 def post_worker_init(worker):
