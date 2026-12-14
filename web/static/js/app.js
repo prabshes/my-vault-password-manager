@@ -48,6 +48,17 @@ const dashboardThemeButton = document.querySelector("#dashboard-theme-button");
 let activeFilter = "all";
 
 let csrfToken = null;
+let sessionGeneration = 0;
+let isAuthenticating = false;
+let isLockingVault = false;
+
+const SESSION_CHECK_INTERVAL = 5000;
+
+let sessionDeadlineTimer = null;
+let sessionDeadline = null;
+
+let sessionMonitorTimer = null;
+let sessionCheckInProgress = false;
 let editingEntryId = null;
 let loadedEntries = [];
 let previousFocusedElement = null;
@@ -200,12 +211,15 @@ function requestCloseEntryModal() {
 
 // Requests a generated password from the backend.
 async function generateEntryPassword() {
-  if (isSavingEntry || isGeneratingPassword) {
+  if (!csrfToken || isSavingEntry || isGeneratingPassword) {
     return;
   }
 
+  const generation = captureSessionGeneration();
+
   isGeneratingPassword = true;
   generatePasswordButton.disabled = true;
+
   const entryPasswordInput = document.querySelector("#entry-password");
 
   showEntryFormMessage("Generating password...");
@@ -224,6 +238,10 @@ async function generateEntryPassword() {
 
     const data = await response.json();
 
+    if (!isCurrentSession(generation)) {
+      return;
+    }
+
     if (!response.ok) {
       throw new Error(data.error || "Unable to generate password.");
     }
@@ -232,10 +250,14 @@ async function generateEntryPassword() {
 
     showEntryFormMessage("Password generated successfully.", "success");
   } catch (error) {
-    showEntryFormMessage(error.message, "error");
+    if (isCurrentSession(generation)) {
+      showEntryFormMessage(error.message, "error");
+    }
   } finally {
-    isGeneratingPassword = false;
-    generatePasswordButton.disabled = false;
+    if (isCurrentSession(generation)) {
+      isGeneratingPassword = false;
+      generatePasswordButton.disabled = false;
+    }
   }
 }
 
@@ -277,9 +299,12 @@ function showEditEntryForm(entry) {
 // Creates a new entry or updates an existing entry.
 async function createEntry(event) {
   event.preventDefault();
-  if (isSavingEntry || isGeneratingPassword) {
+
+  if (!csrfToken || isSavingEntry || isGeneratingPassword) {
     return;
   }
+
+  const generation = captureSessionGeneration();
 
   const title = document.querySelector("#entry-title").value;
 
@@ -335,6 +360,10 @@ async function createEntry(event) {
 
     const data = await response.json();
 
+    if (!isCurrentSession(generation)) {
+      return;
+    }
+
     if (!response.ok) {
       if (handleLockedResponse(response, data)) {
         return;
@@ -347,6 +376,10 @@ async function createEntry(event) {
 
     await loadVaultEntries();
 
+    if (!isCurrentSession(generation)) {
+      return;
+    }
+
     showDashboardMessage(
       isEditing
         ? "Password entry updated successfully."
@@ -354,19 +387,33 @@ async function createEntry(event) {
     );
 
     setTimeout(() => {
-      clearDashboardMessage();
+      if (isCurrentSession(generation)) {
+        clearDashboardMessage();
+      }
     }, 4000);
   } catch (error) {
-    showEntryFormMessage(error.message, "error");
+    if (isCurrentSession(generation)) {
+      showEntryFormMessage(error.message, "error");
+    }
   } finally {
-    isSavingEntry = false;
-    resetButton(submitButton);
+    if (isCurrentSession(generation)) {
+      isSavingEntry = false;
+      resetButton(submitButton);
+    }
   }
 }
 
 // Creates a new encrypted vault from the startup form.
 async function createVault(event) {
   event.preventDefault();
+
+  if (isAuthenticating || csrfToken) {
+    return;
+  }
+
+  const generation = captureSessionGeneration();
+
+  isAuthenticating = true;
 
   const password = document.querySelector("#create-password").value;
 
@@ -389,11 +436,19 @@ async function createVault(event) {
 
     const data = await response.json();
 
+    if (generation !== sessionGeneration) {
+      return;
+    }
+
     if (!response.ok) {
       throw new Error(data.error || "Unable to create vault.");
     }
 
+    sessionGeneration++;
+
     csrfToken = data.csrf_token;
+
+    startSessionMonitor();
 
     createForm.reset();
 
@@ -401,8 +456,12 @@ async function createVault(event) {
 
     await loadVaultEntries();
   } catch (error) {
-    statusMessage.hidden = false;
-    statusMessage.textContent = error.message;
+    if (generation === sessionGeneration) {
+      statusMessage.hidden = false;
+      statusMessage.textContent = error.message;
+    }
+  } finally {
+    isAuthenticating = false;
   }
 }
 
@@ -418,16 +477,150 @@ function showDashboard() {
   vaultDashboard.hidden = false;
 }
 
-// Returns the interface to the unlock screen when the vault/session is locked.
-function handleLockedResponse(response, data) {
-  if (response.status !== 423) {
+// Captures the identity of the current authenticated session.
+function captureSessionGeneration() {
+  return sessionGeneration;
+}
+
+// Checks whether an operation still belongs to the active session.
+function isCurrentSession(generation) {
+  return csrfToken !== null && generation === sessionGeneration;
+}
+
+// Clears the local session deadline.
+function stopSessionDeadline() {
+  if (sessionDeadlineTimer !== null) {
+    clearTimeout(sessionDeadlineTimer);
+  }
+
+  sessionDeadlineTimer = null;
+  sessionDeadline = null;
+}
+
+// Sets a local deadline using the server's remaining session time.
+function updateSessionDeadline(remainingSeconds) {
+  stopSessionDeadline();
+
+  if (!Number.isFinite(remainingSeconds) || remainingSeconds < 0) {
+    clearVaultSession("Unable to verify session expiry.");
+    return;
+  }
+
+  const generation = captureSessionGeneration();
+
+  sessionDeadline = Date.now() + remainingSeconds * 1000;
+
+  sessionDeadlineTimer = setTimeout(() => {
+    if (isCurrentSession(generation)) {
+      clearVaultSession(
+        "Session expired. Enter your master password to unlock My Vault.",
+      );
+    }
+  }, remainingSeconds * 1000);
+}
+
+// Checks whether the local session deadline has expired.
+function verifyLocalDeadline() {
+  if (csrfToken && sessionDeadline !== null && Date.now() >= sessionDeadline) {
+    clearVaultSession(
+      "Session expired. Enter your master password to unlock My Vault.",
+    );
+
     return false;
   }
 
+  return Boolean(csrfToken);
+}
+
+// Checks the current session without extending inactivity.
+async function checkSessionStatus() {
+  if (!csrfToken || sessionCheckInProgress) {
+    return;
+  }
+
+  const checkedToken = csrfToken;
+  const generation = captureSessionGeneration();
+  const requestStarted = performance.now();
+
+  sessionCheckInProgress = true;
+
+  try {
+    const response = await fetch("/api/vault/status", {
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+    });
+
+    if (!response.ok) {
+      throw new Error("Unable to verify vault session.");
+    }
+
+    const data = await response.json();
+
+    if (!isCurrentSession(generation) || csrfToken !== checkedToken) {
+      return;
+    }
+
+    if (!data.is_unlocked || data.csrf_token !== checkedToken) {
+      clearVaultSession(
+        "Session expired. Enter your master password to unlock My Vault.",
+      );
+
+      return;
+    }
+
+    const elapsedSeconds = (performance.now() - requestStarted) / 1000;
+
+    updateSessionDeadline(Math.max(0, data.remaining_seconds - elapsedSeconds));
+  } catch (error) {
+    if (isCurrentSession(generation)) {
+      clearVaultSession(
+        "Unable to verify session. Please unlock My Vault again.",
+      );
+    }
+  } finally {
+    sessionCheckInProgress = false;
+  }
+}
+
+// Starts periodic session monitoring.
+function startSessionMonitor() {
+  stopSessionMonitor();
+  stopSessionDeadline();
+
+  checkSessionStatus();
+
+  sessionMonitorTimer = setInterval(checkSessionStatus, SESSION_CHECK_INTERVAL);
+}
+
+// Stops periodic session monitoring.
+function stopSessionMonitor() {
+  if (sessionMonitorTimer !== null) {
+    clearInterval(sessionMonitorTimer);
+
+    sessionMonitorTimer = null;
+  }
+}
+
+// Clears sensitive UI state and returns to the unlock screen.
+function clearVaultSession(message = "") {
+  sessionGeneration++;
+
+  stopSessionMonitor();
+  stopSessionDeadline();
+
   csrfToken = null;
+  isSavingEntry = false;
+  isGeneratingPassword = false;
+
+  generatePasswordButton.disabled = false;
+
+  const submitButton = addEntryForm.querySelector('button[type="submit"]');
+
+  resetButton(submitButton);
 
   loadedEntries = [];
   entryList.replaceChildren();
+
   searchInput.value = "";
   setEntryFilter("all");
 
@@ -437,18 +630,29 @@ function handleLockedResponse(response, data) {
   unlockForm.hidden = false;
   createForm.hidden = true;
 
-  statusMessage.hidden = false;
-
-  if (data.error === "The vault session is locked.") {
-    statusMessage.textContent =
-      "Session expired. Enter your master password to unlock My Vault.";
-  } else {
-    statusMessage.textContent = data.error || "The vault is locked.";
-  }
+  statusMessage.textContent = message;
+  statusMessage.hidden = !message;
 
   passwordInput.value = "";
   resetMasterPasswordVisibility();
   passwordInput.focus();
+}
+
+// Returns the interface to the unlock screen when the vault/session is locked.
+function handleLockedResponse(response, data) {
+  if (response.status !== 423) {
+    return false;
+  }
+
+  let message;
+
+  if (data.error === "The vault session is locked.") {
+    message = "Session expired. Enter your master password to unlock My Vault.";
+  } else {
+    message = data.error || "The vault is locked.";
+  }
+
+  clearVaultSession(message);
 
   return true;
 }
@@ -594,16 +798,30 @@ function createEntryCard(entry) {
   copyUsernameButton.disabled = !entry.username;
 
   copyUsernameButton.addEventListener("click", async () => {
+    if (!csrfToken) {
+      return;
+    }
+
+    const generation = captureSessionGeneration();
+
     try {
       await navigator.clipboard.writeText(entry.username);
+
+      if (!isCurrentSession(generation)) {
+        return;
+      }
 
       showDashboardMessage("Username copied.");
 
       setTimeout(() => {
-        clearDashboardMessage();
+        if (isCurrentSession(generation)) {
+          clearDashboardMessage();
+        }
       }, 2000);
     } catch (error) {
-      showDashboardMessage("Unable to copy username.");
+      if (isCurrentSession(generation)) {
+        showDashboardMessage("Unable to copy username.");
+      }
     }
   });
 
@@ -648,19 +866,34 @@ function createEntryCard(entry) {
   copyButton.className = "icon-button";
 
   copyButton.addEventListener("click", async () => {
+    if (!csrfToken) {
+      return;
+    }
+
+    const generation = captureSessionGeneration();
+
     try {
       const response = await fetch(`/api/vault/entries/${entry.id}/password`);
 
       const data = await response.json();
 
+      if (!isCurrentSession(generation)) {
+        return;
+      }
+
       if (!response.ok) {
         if (handleLockedResponse(response, data)) {
           return;
         }
+
         throw new Error(data.error || "Unable to load password.");
       }
 
       await navigator.clipboard.writeText(data.password);
+
+      if (!isCurrentSession(generation)) {
+        return;
+      }
 
       setTimeout(async () => {
         try {
@@ -675,10 +908,14 @@ function createEntryCard(entry) {
       showDashboardMessage("Password copied.");
 
       setTimeout(() => {
-        clearDashboardMessage();
+        if (isCurrentSession(generation)) {
+          clearDashboardMessage();
+        }
       }, 2000);
     } catch (error) {
-      showDashboardMessage(error.message);
+      if (isCurrentSession(generation)) {
+        showDashboardMessage(error.message);
+      }
     }
   });
 
@@ -702,6 +939,12 @@ function createEntryCard(entry) {
   revealButton.className = "icon-button";
 
   revealButton.addEventListener("click", async () => {
+    if (!csrfToken) {
+      return;
+    }
+
+    const generation = captureSessionGeneration();
+
     if (passwordValue.dataset.revealed === "true") {
       passwordValue.textContent = "••••••••";
 
@@ -723,6 +966,10 @@ function createEntryCard(entry) {
 
       const data = await response.json();
 
+      if (!isCurrentSession(generation)) {
+        return;
+      }
+
       if (!response.ok) {
         if (handleLockedResponse(response, data)) {
           return;
@@ -739,13 +986,17 @@ function createEntryCard(entry) {
 
       revealButton.title = "Hide";
     } catch (error) {
-      showDashboardMessage(error.message);
+      if (isCurrentSession(generation)) {
+        showDashboardMessage(error.message);
 
-      setButtonIcon(revealButton, "eye");
+        setButtonIcon(revealButton, "eye");
 
-      revealButton.title = "Reveal";
+        revealButton.title = "Reveal";
+      }
     } finally {
-      revealButton.disabled = false;
+      if (isCurrentSession(generation)) {
+        revealButton.disabled = false;
+      }
     }
   });
 
@@ -959,12 +1210,22 @@ function filterEntries() {
 
 // Loads all vault entries from the backend.
 async function loadVaultEntries() {
+  if (!csrfToken) {
+    return;
+  }
+
+  const generation = captureSessionGeneration();
+
   showDashboardMessage("Loading password entries...");
 
   try {
     const response = await fetch("/api/vault/entries");
 
     const data = await response.json();
+
+    if (!isCurrentSession(generation)) {
+      return;
+    }
 
     if (!response.ok) {
       if (handleLockedResponse(response, data)) {
@@ -980,7 +1241,9 @@ async function loadVaultEntries() {
 
     filterEntries();
   } catch (error) {
-    showDashboardMessage(error.message);
+    if (isCurrentSession(generation)) {
+      showDashboardMessage(error.message);
+    }
   }
 }
 
@@ -988,8 +1251,15 @@ async function loadVaultEntries() {
 async function unlockVault(event) {
   event.preventDefault();
 
-  statusMessage.hidden = false;
+  if (isAuthenticating || csrfToken) {
+    return;
+  }
 
+  const generation = captureSessionGeneration();
+
+  isAuthenticating = true;
+
+  statusMessage.hidden = false;
   statusMessage.textContent = "Unlocking vault...";
 
   try {
@@ -1005,11 +1275,19 @@ async function unlockVault(event) {
 
     const data = await response.json();
 
+    if (generation !== sessionGeneration) {
+      return;
+    }
+
     if (!response.ok) {
       throw new Error(data.error || "Unable to unlock vault.");
     }
 
+    sessionGeneration++;
+
     csrfToken = data.csrf_token;
+
+    startSessionMonitor();
 
     passwordInput.value = "";
     resetMasterPasswordVisibility();
@@ -1018,33 +1296,56 @@ async function unlockVault(event) {
 
     await loadVaultEntries();
   } catch (error) {
-    statusMessage.textContent = error.message;
+    if (generation === sessionGeneration) {
+      statusMessage.textContent = error.message;
 
-    passwordInput.value = "";
+      passwordInput.value = "";
+      resetMasterPasswordVisibility();
 
-    passwordInput.focus();
+      passwordInput.focus();
+    }
+  } finally {
+    isAuthenticating = false;
   }
 }
 
 // Checks whether the vault exists and whether it is unlocked.
 async function loadVaultStatus() {
+  if (isAuthenticating || csrfToken) {
+    return;
+  }
+
+  const generation = captureSessionGeneration();
+
+  isAuthenticating = true;
+
   showStartupScreen();
 
   statusMessage.hidden = false;
-
   statusMessage.textContent = "Checking vault status...";
 
   try {
-    const response = await fetch("/api/vault/status");
+    const response = await fetch("/api/vault/status", {
+      cache: "no-store",
+    });
+
+    const data = await response.json();
+
+    if (generation !== sessionGeneration) {
+      return;
+    }
 
     if (!response.ok) {
       throw new Error("Unable to load vault status.");
     }
 
-    const data = await response.json();
-
     if (data.is_unlocked) {
+      sessionGeneration++;
+
       csrfToken = data.csrf_token;
+
+      startSessionMonitor();
+
       showDashboard();
 
       await loadVaultEntries();
@@ -1056,62 +1357,70 @@ async function loadVaultStatus() {
 
     if (data.vault_exists) {
       unlockForm.hidden = false;
-
       createForm.hidden = true;
     } else {
       createForm.hidden = false;
-
       unlockForm.hidden = true;
     }
   } catch (error) {
-    statusMessage.hidden = false;
-
-    statusMessage.textContent = error.message;
+    if (generation === sessionGeneration) {
+      statusMessage.hidden = false;
+      statusMessage.textContent = error.message;
+    }
+  } finally {
+    isAuthenticating = false;
   }
 }
 
 // Locks the vault and returns to the startup screen.
 async function lockVault() {
-  showDashboardMessage("Locking vault...");
+  if (!csrfToken || isLockingVault) {
+    return;
+  }
+
+  isLockingVault = true;
+  isAuthenticating = true;
+
+  const token = csrfToken;
 
   try {
-    const response = await fetch("/api/vault/lock", {
-      method: "POST",
-      headers: {
-        "X-CSRF-Token": csrfToken,
-      },
-    });
+    // Clear sensitive browser data immediately.
+    clearVaultSession("Locking vault...");
 
-    const data = await response.json();
+    const generation = captureSessionGeneration();
 
-    if (!response.ok) {
-      if (handleLockedResponse(response, data)) {
+    try {
+      const response = await fetch("/api/vault/lock", {
+        method: "POST",
+        headers: {
+          "X-CSRF-Token": token,
+        },
+        signal: AbortSignal.timeout(5000),
+      });
+
+      if (generation !== sessionGeneration) {
         return;
       }
 
-      throw new Error(data.error || "Unable to lock vault.");
+      if (response.ok || response.status === 423) {
+        statusMessage.textContent = "";
+        statusMessage.hidden = true;
+        return;
+      }
+
+      statusMessage.hidden = false;
+      statusMessage.textContent =
+        "Local vault cleared. Server lock could not be confirmed.";
+    } catch (error) {
+      if (generation === sessionGeneration) {
+        statusMessage.hidden = false;
+        statusMessage.textContent =
+          "Local vault cleared. Server lock could not be confirmed.";
+      }
     }
-
-    csrfToken = null;
-
-    loadedEntries = [];
-    entryList.replaceChildren();
-    searchInput.value = "";
-    setEntryFilter("all");
-
-    hideAddEntryForm();
-    showStartupScreen();
-
-    statusMessage.hidden = true;
-
-    unlockForm.hidden = false;
-    createForm.hidden = true;
-
-    passwordInput.value = "";
-    resetMasterPasswordVisibility();
-    passwordInput.focus();
-  } catch (error) {
-    showDashboardMessage(error.message);
+  } finally {
+    isLockingVault = false;
+    isAuthenticating = false;
   }
 }
 
@@ -1291,6 +1600,34 @@ document.addEventListener("keydown", (event) => {
 startupThemeButton.addEventListener("click", toggleTheme);
 
 dashboardThemeButton.addEventListener("click", toggleTheme);
+
+// Revalidate when returning to the browser tab.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && verifyLocalDeadline()) {
+    checkSessionStatus();
+  }
+});
+
+// Revalidate when the browser regains focus.
+window.addEventListener("focus", () => {
+  if (verifyLocalDeadline()) {
+    checkSessionStatus();
+  }
+});
+
+// Clear sensitive information when disconnected.
+window.addEventListener("offline", () => {
+  if (csrfToken) {
+    clearVaultSession("Network disconnected. Please unlock My Vault again.");
+  }
+});
+
+// Revalidate when restoring a cached browser page.
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted && verifyLocalDeadline()) {
+    checkSessionStatus();
+  }
+});
 
 document.addEventListener("DOMContentLoaded", () => {
   lucide.createIcons();

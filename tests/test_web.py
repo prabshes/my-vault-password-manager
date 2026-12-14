@@ -1182,3 +1182,41 @@ def test_stale_session_cannot_lock_active_vault(tmp_path):
     assert vault_manager.is_unlocked is False
     assert app.extensions["active_session_id"] is None
     assert app.extensions["last_activity"] is None
+
+
+def test_status_does_not_refresh_activity(tmp_path, monkeypatch):
+    app = create_app(tmp_path / "vault.dat")
+    app.config["TESTING"] = True
+
+    manager = app.extensions["vault_manager"]
+    manager.create_vault("correct-horse-test")
+
+    current_time = 1_000_000.0
+
+    monkeypatch.setattr(
+        "web.routes.monotonic",
+        lambda: current_time,
+    )
+
+    client = app.test_client()
+
+    unlock_client(client, "correct-horse-test")
+
+    last_activity = app.extensions["last_activity"]
+
+    current_time += 300
+
+    response = client.get("/api/vault/status")
+
+    assert response.status_code == 200
+    assert response.get_json()["is_unlocked"] is True
+
+    assert app.extensions["last_activity"] == last_activity
+
+    current_time += 300
+
+    response = client.get("/api/vault/status")
+
+    assert response.status_code == 200
+    assert response.get_json()["is_unlocked"] is False
+    assert not manager.is_unlocked

@@ -85,7 +85,9 @@ def _enforce_session_timeout() -> bool:
     return False
 
 
-def _session_is_authenticated() -> bool:
+def _session_is_authenticated(
+    refresh_activity: bool = True,
+) -> bool:
     """Validate the browser session and enforce inactivity timeout."""
 
     _enforce_session_timeout()
@@ -101,7 +103,8 @@ def _session_is_authenticated() -> bool:
         session.clear()
         return False
 
-    current_app.extensions["last_activity"] = monotonic()
+    if refresh_activity:
+        current_app.extensions["last_activity"] = monotonic()
 
     return True
 
@@ -139,7 +142,9 @@ def vault_status():
 
     vault_manager = current_app.extensions["vault_manager"]
 
-    is_authenticated = vault_manager.is_unlocked and _session_is_authenticated()
+    is_authenticated = vault_manager.is_unlocked and _session_is_authenticated(
+        refresh_activity=False
+    )
 
     data = {
         "vault_exists": vault_manager.vault_exists(),
@@ -147,6 +152,13 @@ def vault_status():
     }
     if is_authenticated:
         data["csrf_token"] = session.get("csrf_token")
+
+        last_activity = current_app.extensions["last_activity"]
+
+        data["remaining_seconds"] = max(
+            0,
+            SESSION_TIMEOUT_SECONDS - (monotonic() - last_activity),
+        )
 
     return jsonify(data)
 
