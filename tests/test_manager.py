@@ -572,3 +572,63 @@ def test_new_password_succeeds_after_master_password_change(tmp_path):
     reopened_manager.unlock(NEW_MASTER_PASSWORD)
 
     assert reopened_manager.is_unlocked is True
+
+
+def test_verify_correct_master_password(tmp_path):
+    manager = VaultManager(tmp_path / "vault.dat")
+    manager.create_vault("original-master-password")
+
+    assert manager.verify_master_password("original-master-password") is True
+
+
+def test_verify_incorrect_master_password(tmp_path):
+    manager = VaultManager(tmp_path / "vault.dat")
+    manager.create_vault("original-master-password")
+
+    assert manager.verify_master_password("incorrect-password") is False
+
+
+def test_verify_empty_master_password(tmp_path):
+    manager = VaultManager(tmp_path / "vault.dat")
+    manager.create_vault("original-master-password")
+
+    assert manager.verify_master_password("") is False
+
+
+def test_change_master_password_preserves_state_on_save_failure(tmp_path, monkeypatch):
+    vault_path = tmp_path / "vault.dat"
+
+    old_password = "original-master-password"
+    new_password = "replacement-master-password"
+
+    manager = VaultManager(vault_path)
+    manager.create_vault(old_password)
+
+    original_key = manager._key
+    original_salt = manager._salt
+    original_file = vault_path.read_bytes()
+
+    def failing_save(*args, **kwargs):
+        raise OSError("Simulated disk write failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            "core.manager.save_vault",
+            failing_save,
+        )
+
+        with pytest.raises(OSError):
+            manager.change_master_password(new_password)
+
+    assert manager.is_unlocked
+    assert manager._key == original_key
+    assert manager._salt == original_salt
+    assert vault_path.read_bytes() == original_file
+
+    assert manager.verify_master_password(old_password)
+    assert not manager.verify_master_password(new_password)
+
+    manager.lock()
+    manager.unlock(old_password)
+
+    assert manager.is_unlocked

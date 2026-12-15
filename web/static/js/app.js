@@ -45,6 +45,42 @@ const startupThemeButton = document.querySelector("#startup-theme-button");
 
 const dashboardThemeButton = document.querySelector("#dashboard-theme-button");
 
+const changeMasterPasswordButton = document.querySelector(
+  "#change-master-password-button",
+);
+
+const masterPasswordModal = document.querySelector("#master-password-modal");
+
+const changeMasterPasswordForm = document.querySelector(
+  "#change-master-password-form",
+);
+
+const closeMasterPasswordModalButton = document.querySelector(
+  "#close-master-password-modal",
+);
+
+const cancelMasterPasswordChangeButton = document.querySelector(
+  "#cancel-master-password-change",
+);
+
+const currentMasterPasswordInput = document.querySelector(
+  "#current-master-password",
+);
+
+const newMasterPasswordInput = document.querySelector("#new-master-password");
+
+const confirmNewMasterPasswordInput = document.querySelector(
+  "#confirm-new-master-password",
+);
+
+const masterPasswordFormMessage = document.querySelector(
+  "#master-password-form-message",
+);
+
+const submitMasterPasswordChangeButton = document.querySelector(
+  "#submit-master-password-change",
+);
+
 let activeFilter = "all";
 
 let csrfToken = null;
@@ -64,6 +100,7 @@ let loadedEntries = [];
 let previousFocusedElement = null;
 let isSavingEntry = false;
 let isGeneratingPassword = false;
+let isChangingMasterPassword = false;
 
 // Returns the correct local brand icon for a website.
 function getServiceIcon(website) {
@@ -153,6 +190,164 @@ function clearEntryFormMessage() {
   entryFormMessage.hidden = true;
 
   entryFormMessage.classList.remove("is-error", "is-success");
+}
+
+function showMasterPasswordModal() {
+  if (
+    !verifyLocalDeadline() ||
+    isChangingMasterPassword ||
+    !entryModal.hidden
+  ) {
+    return;
+  }
+
+  changeMasterPasswordForm.reset();
+  submitMasterPasswordChangeButton.disabled = false;
+
+  masterPasswordFormMessage.textContent = "";
+  masterPasswordFormMessage.hidden = true;
+
+  masterPasswordModal.hidden = false;
+
+  document.body.classList.add("modal-open");
+
+  currentMasterPasswordInput.focus();
+}
+
+function hideMasterPasswordModal(restoreFocus = true) {
+  const wasOpen = !masterPasswordModal.hidden;
+
+  changeMasterPasswordForm.reset();
+  submitMasterPasswordChangeButton.disabled = true;
+  submitMasterPasswordChangeButton.textContent = "Change Password";
+
+  closeMasterPasswordModalButton.disabled = false;
+  cancelMasterPasswordChangeButton.disabled = false;
+
+  masterPasswordFormMessage.textContent = "";
+  masterPasswordFormMessage.hidden = true;
+
+  masterPasswordModal.hidden = true;
+
+  if (entryModal.hidden) {
+    document.body.classList.remove("modal-open");
+  }
+
+  if (restoreFocus && wasOpen && csrfToken) {
+    changeMasterPasswordButton.focus();
+  }
+}
+
+function requestCloseMasterPasswordModal() {
+  if (isChangingMasterPassword) {
+    return;
+  }
+
+  hideMasterPasswordModal();
+}
+
+async function changeMasterPassword(event) {
+  event.preventDefault();
+
+  if (
+    !verifyLocalDeadline() ||
+    isChangingMasterPassword ||
+    masterPasswordModal.hidden
+  ) {
+    return;
+  }
+
+  masterPasswordFormMessage.hidden = false;
+
+  if (newMasterPasswordInput.value.length < 12) {
+    masterPasswordFormMessage.textContent =
+      "New password must contain at least 12 characters.";
+
+    return;
+  }
+
+  if (newMasterPasswordInput.value !== confirmNewMasterPasswordInput.value) {
+    masterPasswordFormMessage.textContent = "New passwords do not match.";
+
+    return;
+  }
+
+  if (currentMasterPasswordInput.value === newMasterPasswordInput.value) {
+    masterPasswordFormMessage.textContent =
+      "Choose a different master password.";
+
+    return;
+  }
+
+  const generation = captureSessionGeneration();
+
+  isChangingMasterPassword = true;
+
+  submitMasterPasswordChangeButton.disabled = true;
+  closeMasterPasswordModalButton.disabled = true;
+  cancelMasterPasswordChangeButton.disabled = true;
+
+  submitMasterPasswordChangeButton.textContent = "Changing Password...";
+
+  masterPasswordFormMessage.textContent = "Re-encrypting your vault...";
+
+  try {
+    const pendingResponse = fetch("/api/vault/change-master-password", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": csrfToken,
+      },
+      body: JSON.stringify({
+        current_password: currentMasterPasswordInput.value,
+        new_password: newMasterPasswordInput.value,
+        confirm_password: confirmNewMasterPasswordInput.value,
+      }),
+      cache: "no-store",
+    });
+
+    changeMasterPasswordForm.reset();
+
+    const response = await pendingResponse;
+    const data = await response.json();
+
+    if (!isCurrentSession(generation)) {
+      return;
+    }
+
+    if (handleLockedResponse(response, data)) {
+      return;
+    }
+
+    if (!response.ok || !data.success) {
+      masterPasswordFormMessage.textContent =
+        data.error || "Unable to change master password.";
+
+      return;
+    }
+
+    clearVaultSession(
+      "Master password changed successfully. " +
+        "Unlock using your new master password.",
+    );
+  } catch (error) {
+    if (isCurrentSession(generation)) {
+      clearVaultSession(
+        "Password change could not be confirmed. " +
+          "Please unlock your vault again.",
+      );
+    }
+  } finally {
+    if (isCurrentSession(generation)) {
+      isChangingMasterPassword = false;
+
+      submitMasterPasswordChangeButton.disabled = false;
+      closeMasterPasswordModalButton.disabled = false;
+      cancelMasterPasswordChangeButton.disabled = false;
+
+      submitMasterPasswordChangeButton.textContent = "Change Password";
+    }
+  }
 }
 
 // Opens the Add Password modal.
@@ -624,7 +819,11 @@ function clearVaultSession(message = "") {
   searchInput.value = "";
   setEntryFilter("all");
 
+  isChangingMasterPassword = false;
+
   hideAddEntryForm();
+  hideMasterPasswordModal(false);
+
   showStartupScreen();
 
   unlockForm.hidden = false;
@@ -1521,6 +1720,20 @@ filterFavoritesButton.addEventListener("click", () =>
 
 closeEntryModalButton.addEventListener("click", requestCloseEntryModal);
 
+changeMasterPasswordButton.addEventListener("click", showMasterPasswordModal);
+
+closeMasterPasswordModalButton.addEventListener(
+  "click",
+  requestCloseMasterPasswordModal,
+);
+
+cancelMasterPasswordChangeButton.addEventListener(
+  "click",
+  requestCloseMasterPasswordModal,
+);
+
+changeMasterPasswordForm.addEventListener("submit", changeMasterPassword);
+
 // Toggles entry password visibility.
 toggleEntryPassword.addEventListener("click", () => {
   const isHidden = entryPasswordInput.type === "password";
@@ -1545,14 +1758,26 @@ function resetEntryPasswordVisibility() {
 }
 
 // Handles keyboard navigation inside the password modal.
+// Handles keyboard navigation inside the active modal.
 document.addEventListener("keydown", (event) => {
-  if (entryModal.hidden) {
+  const activeModal = !masterPasswordModal.hidden
+    ? masterPasswordModal
+    : !entryModal.hidden
+      ? entryModal
+      : null;
+
+  if (!activeModal) {
     return;
   }
 
   if (event.key === "Escape") {
     event.preventDefault();
-    requestCloseEntryModal();
+
+    if (activeModal === masterPasswordModal) {
+      requestCloseMasterPasswordModal();
+    } else {
+      requestCloseEntryModal();
+    }
 
     return;
   }
@@ -1562,7 +1787,7 @@ document.addEventListener("keydown", (event) => {
   }
 
   const focusableElements = [
-    ...entryModal.querySelectorAll(
+    ...activeModal.querySelectorAll(
       "button, input, textarea, select, a[href], [tabindex]",
     ),
   ].filter(
@@ -1577,20 +1802,19 @@ document.addEventListener("keydown", (event) => {
   }
 
   const firstElement = focusableElements[0];
-
   const lastElement = focusableElements[focusableElements.length - 1];
 
   if (event.shiftKey) {
     if (
       document.activeElement === firstElement ||
-      !entryModal.contains(document.activeElement)
+      !activeModal.contains(document.activeElement)
     ) {
       event.preventDefault();
       lastElement.focus();
     }
   } else if (
     document.activeElement === lastElement ||
-    !entryModal.contains(document.activeElement)
+    !activeModal.contains(document.activeElement)
   ) {
     event.preventDefault();
     firstElement.focus();

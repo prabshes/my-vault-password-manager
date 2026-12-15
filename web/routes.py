@@ -310,6 +310,141 @@ def lock_vault():
     )
 
 
+@web_blueprint.post("/api/vault/change-master-password")
+def change_master_password():
+    """Change the master password and invalidate the active session."""
+
+    vault_manager = current_app.extensions["vault_manager"]
+
+    if not vault_manager.is_unlocked or not _session_is_authenticated():
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "The vault session is locked.",
+                }
+            ),
+            423,
+        )
+
+    if not _csrf_token_is_valid():
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "Invalid CSRF token.",
+                }
+            ),
+            403,
+        )
+
+    request_data = request.get_json(silent=True)
+
+    if not isinstance(request_data, dict):
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "Invalid request data.",
+                }
+            ),
+            400,
+        )
+
+    current_password = request_data.get("current_password")
+    new_password = request_data.get("new_password")
+    confirm_password = request_data.get("confirm_password")
+
+    if not all(
+        isinstance(value, str) and value
+        for value in (
+            current_password,
+            new_password,
+            confirm_password,
+        )
+    ):
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "All password fields are required.",
+                }
+            ),
+            400,
+        )
+
+    if new_password != confirm_password:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "New passwords do not match.",
+                }
+            ),
+            400,
+        )
+
+    if current_password == new_password:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "Choose a different master password.",
+                }
+            ),
+            400,
+        )
+
+    try:
+        if not vault_manager.verify_master_password(current_password):
+            return (
+                jsonify(
+                    {
+                        "success": False,
+                        "error": "Current master password is incorrect.",
+                    }
+                ),
+                403,
+            )
+
+        vault_manager.change_master_password(new_password)
+
+    except ValueError as error:
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": str(error),
+                }
+            ),
+            400,
+        )
+
+    except Exception:
+        current_app.logger.error("Master password change failed.")
+
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "Unable to change master password.",
+                }
+            ),
+            500,
+        )
+
+    _lock_active_vault()
+    session.clear()
+
+    return jsonify(
+        {
+            "success": True,
+            "is_unlocked": False,
+            "message": "Master password changed successfully.",
+        }
+    )
+
+
 @web_blueprint.post("/api/vault/entries")
 def create_vault_entry():
     """Create a new password entry when the vault is unlocked."""

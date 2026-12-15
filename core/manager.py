@@ -15,6 +15,8 @@ from core.generator import generate_password
 from core.storage import load_vault, save_vault
 from core.vault import Vault
 from core.validation import validate_master_password
+from secrets import compare_digest
+
 
 class VaultManager:
     """Coordinates the vault, cryptography and storage layers."""
@@ -71,9 +73,7 @@ class VaultManager:
                 vault_data["nonce"],
             )
         except InvalidTag as error:
-            raise ValueError(
-                "Incorrect master password or corrupted vault."
-            ) from error
+            raise ValueError("Incorrect master password or corrupted vault.") from error
 
         self._vault = Vault.from_json(json_data)
         self._key = key
@@ -104,7 +104,24 @@ class VaultManager:
         self._key = None
         self._salt = None
 
+    def verify_master_password(self, password: str) -> bool:
+        """Verify a password against the current vault encryption key."""
+
+        self._require_unlocked()
+
+        if not isinstance(password, str) or not password:
+            return False
+
+        candidate_key = derive_key(
+            password,
+            self._salt,
+        )
+
+        return compare_digest(candidate_key, self._key)
+
     def change_master_password(self, new_password: str) -> None:
+        """Safely re-encrypt the vault using a new master password."""
+
         self._require_unlocked()
 
         valid, message = validate_master_password(new_password)
@@ -112,10 +129,26 @@ class VaultManager:
         if not valid:
             raise ValueError(message)
 
-        self._salt = generate_salt()
-        self._key = derive_key(new_password, self._salt)
+        new_salt = generate_salt()
+        new_key = derive_key(new_password, new_salt)
+        new_nonce = generate_nonce()
 
-        self.save()
+        ciphertext = encrypt(
+            self.vault.to_json(),
+            new_key,
+            new_nonce,
+        )
+
+        save_vault(
+            self.filename,
+            new_salt,
+            new_nonce,
+            ciphertext,
+        )
+
+        # Update in-memory state only after saving succeeds.
+        self._salt = new_salt
+        self._key = new_key
 
     def add_password(self, **entry_data):
         entry = self.vault.add_entry(**entry_data)

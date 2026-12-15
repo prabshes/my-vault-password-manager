@@ -1220,3 +1220,212 @@ def test_status_does_not_refresh_activity(tmp_path, monkeypatch):
     assert response.status_code == 200
     assert response.get_json()["is_unlocked"] is False
     assert not manager.is_unlocked
+
+
+def test_change_master_password_requires_authentication(tmp_path):
+    app = create_app(tmp_path / "vault.dat")
+    app.config["TESTING"] = True
+
+    client = app.test_client()
+
+    response = client.post(
+        "/api/vault/change-master-password",
+        json={
+            "current_password": "original-master-password",
+            "new_password": "replacement-master-password",
+            "confirm_password": "replacement-master-password",
+        },
+    )
+
+    assert response.status_code == 423
+
+
+def test_change_master_password_requires_csrf(tmp_path):
+    app = create_app(tmp_path / "vault.dat")
+    app.config["TESTING"] = True
+
+    manager = app.extensions["vault_manager"]
+    manager.create_vault("original-master-password")
+
+    client = app.test_client()
+    unlock_client(client, "original-master-password")
+
+    response = client.post(
+        "/api/vault/change-master-password",
+        json={
+            "current_password": "original-master-password",
+            "new_password": "replacement-master-password",
+            "confirm_password": "replacement-master-password",
+        },
+    )
+
+    assert response.status_code == 403
+    assert manager.verify_master_password("original-master-password")
+
+
+def test_change_master_password_rejects_wrong_password(tmp_path):
+    app = create_app(tmp_path / "vault.dat")
+    app.config["TESTING"] = True
+
+    manager = app.extensions["vault_manager"]
+    manager.create_vault("original-master-password")
+
+    client = app.test_client()
+
+    csrf_token = unlock_client(client, "original-master-password")
+
+    response = client.post(
+        "/api/vault/change-master-password",
+        headers={"X-CSRF-Token": csrf_token},
+        json={
+            "current_password": "incorrect-master-password",
+            "new_password": "replacement-master-password",
+            "confirm_password": "replacement-master-password",
+        },
+    )
+
+    assert response.status_code == 403
+    assert manager.verify_master_password("original-master-password")
+    assert manager.is_unlocked
+
+
+def test_change_master_password_rejects_mismatch(tmp_path):
+    app = create_app(tmp_path / "vault.dat")
+    app.config["TESTING"] = True
+
+    manager = app.extensions["vault_manager"]
+    manager.create_vault("original-master-password")
+
+    client = app.test_client()
+
+    csrf_token = unlock_client(client, "original-master-password")
+
+    response = client.post(
+        "/api/vault/change-master-password",
+        headers={"X-CSRF-Token": csrf_token},
+        json={
+            "current_password": "original-master-password",
+            "new_password": "replacement-master-password",
+            "confirm_password": "different-master-password",
+        },
+    )
+
+    assert response.status_code == 400
+    assert manager.verify_master_password("original-master-password")
+
+
+def test_change_master_password_success(tmp_path):
+    app = create_app(tmp_path / "vault.dat")
+    app.config["TESTING"] = True
+
+    old_password = "original-master-password"
+    new_password = "replacement-master-password"
+
+    manager = app.extensions["vault_manager"]
+    manager.create_vault(old_password)
+
+    manager.add_password(
+        title="Test Account",
+        website="https://example.com",
+        username="test-user",
+        password="dummy-entry-password",
+        notes="Test entry",
+        favorite=True,
+    )
+
+    client = app.test_client()
+    csrf_token = unlock_client(client, old_password)
+
+    response = client.post(
+        "/api/vault/change-master-password",
+        headers={"X-CSRF-Token": csrf_token},
+        json={
+            "current_password": old_password,
+            "new_password": new_password,
+            "confirm_password": new_password,
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.get_json()["success"] is True
+
+    assert not manager.is_unlocked
+    assert app.extensions["active_session_id"] is None
+    assert app.extensions["last_activity"] is None
+
+    # The previous session must no longer have access.
+    response = client.get("/api/vault/entries")
+
+    assert response.status_code == 423
+
+    # The old master password must be rejected.
+    response = client.post(
+        "/api/vault/unlock",
+        json={"password": old_password},
+    )
+
+    assert response.status_code != 200
+
+    # The new master password must work.
+    unlock_client(client, new_password)
+
+    assert manager.is_unlocked
+
+    entries = manager.list_passwords()
+
+    assert len(entries) == 1
+    assert entries[0].title == "Test Account"
+    assert entries[0].username == "test-user"
+    assert entries[0].password == "dummy-entry-password"
+    assert entries[0].favorite is True
+
+
+def test_change_master_password_handles_save_failure(tmp_path, monkeypatch):
+    vault_path = tmp_path / "vault.dat"
+    app = create_app(vault_path)
+    app.config["TESTING"] = True
+
+    old_password = "original-master-password"
+    new_password = "replacement-master-password"
+
+    manager = app.extensions["vault_manager"]
+    manager.create_vault(old_password)
+
+    client = app.test_client()
+    csrf_token = unlock_client(client, old_password)
+
+    original_file = vault_path.read_bytes()
+    original_session_id = app.extensions["active_session_id"]
+
+    def failing_save(*args, **kwargs):
+        raise OSError("Simulated disk write failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            "core.manager.save_vault",
+            failing_save,
+        )
+
+        response = client.post(
+            "/api/vault/change-master-password",
+            headers={"X-CSRF-Token": csrf_token},
+            json={
+                "current_password": old_password,
+                "new_password": new_password,
+                "confirm_password": new_password,
+            },
+        )
+
+    assert response.status_code == 500
+    assert response.get_json()["success"] is False
+
+    assert manager.is_unlocked
+    assert manager.verify_master_password(old_password)
+    assert not manager.verify_master_password(new_password)
+
+    assert vault_path.read_bytes() == original_file
+
+    assert app.extensions["active_session_id"] == original_session_id
+
+    response = client.get("/api/vault/entries")
+    assert response.status_code == 200
