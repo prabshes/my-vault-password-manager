@@ -1429,3 +1429,164 @@ def test_change_master_password_handles_save_failure(tmp_path, monkeypatch):
 
     response = client.get("/api/vault/entries")
     assert response.status_code == 200
+
+
+def test_unlock_rate_limit(tmp_path, monkeypatch):
+    clock = [100.0]
+
+    monkeypatch.setattr(
+        "web.rate_limiter.monotonic",
+        lambda: clock[0],
+    )
+
+    app = create_app(tmp_path / "vault.dat")
+    app.config["TESTING"] = True
+
+    manager = app.extensions["vault_manager"]
+    manager.create_vault("original-master-password")
+    manager.lock()
+
+    client = app.test_client()
+
+    for _ in range(4):
+        response = client.post(
+            "/api/vault/unlock",
+            json={"password": "incorrect-password"},
+        )
+
+        assert response.status_code == 401
+
+    response = client.post(
+        "/api/vault/unlock",
+        json={"password": "incorrect-password"},
+    )
+
+    assert response.status_code == 429
+    assert response.headers["Retry-After"] == "60"
+    assert response.get_json()["retry_after"] == 60
+
+    assert not manager.is_unlocked
+
+    # Even the correct password is blocked.
+    response = client.post(
+        "/api/vault/unlock",
+        json={"password": "original-master-password"},
+    )
+
+    assert response.status_code == 429
+
+    # Simulate lockout expiry.
+    clock[0] += 60
+
+    unlock_client(client, "original-master-password")
+
+    assert manager.is_unlocked
+
+
+def test_successful_unlock_resets_rate_limiter(tmp_path):
+    app = create_app(tmp_path / "vault.dat")
+    app.config["TESTING"] = True
+
+    manager = app.extensions["vault_manager"]
+    manager.create_vault("original-master-password")
+    manager.lock()
+
+    client = app.test_client()
+    limiter = app.extensions["authentication_limiter"]
+
+    for _ in range(3):
+        response = client.post(
+            "/api/vault/unlock",
+            json={"password": "incorrect-password"},
+        )
+
+        assert response.status_code == 401
+
+    assert limiter.failed_attempts == 3
+
+    unlock_client(client, "original-master-password")
+
+    assert limiter.failed_attempts == 0
+    assert limiter.retry_after() == 0
+
+
+def test_rate_limit_is_shared_between_clients(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "web.rate_limiter.monotonic",
+        lambda: 100.0,
+    )
+
+    app = create_app(tmp_path / "vault.dat")
+    app.config["TESTING"] = True
+
+    manager = app.extensions["vault_manager"]
+    manager.create_vault("original-master-password")
+    manager.lock()
+
+    client_one = app.test_client()
+    client_two = app.test_client()
+
+    for _ in range(4):
+        response = client_one.post(
+            "/api/vault/unlock",
+            json={"password": "incorrect-password"},
+        )
+
+        assert response.status_code == 401
+
+    response = client_two.post(
+        "/api/vault/unlock",
+        json={"password": "incorrect-password"},
+    )
+
+    assert response.status_code == 429
+    assert response.headers["Retry-After"] == "60"
+
+
+def test_change_master_password_shares_rate_limit(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "web.rate_limiter.monotonic",
+        lambda: 100.0,
+    )
+
+    app = create_app(tmp_path / "vault.dat")
+    app.config["TESTING"] = True
+
+    manager = app.extensions["vault_manager"]
+    manager.create_vault("original-master-password")
+
+    client = app.test_client()
+
+    csrf_token = unlock_client(client, "original-master-password")
+
+    other_client = app.test_client()
+
+    for _ in range(4):
+        response = other_client.post(
+            "/api/vault/unlock",
+            json={"password": "incorrect-password"},
+        )
+
+        assert response.status_code == 401
+
+    response = client.post(
+        "/api/vault/change-master-password",
+        headers={"X-CSRF-Token": csrf_token},
+        json={
+            "current_password": "incorrect-password",
+            "new_password": "replacement-master-password",
+            "confirm_password": "replacement-master-password",
+        },
+    )
+
+    assert response.status_code == 429
+    assert response.headers["Retry-After"] == "60"
+
+    assert manager.verify_master_password("original-master-password")
+
+    response = other_client.post(
+        "/api/vault/unlock",
+        json={"password": "original-master-password"},
+    )
+
+    assert response.status_code == 429

@@ -8,6 +8,7 @@ from core.manager import VaultManager
 
 import secrets
 from datetime import timedelta
+from web.rate_limiter import AuthenticationRateLimiter
 
 
 def create_app(vault_path: str | Path = DEFAULT_VAULT_PATH) -> Flask:
@@ -28,6 +29,10 @@ def create_app(vault_path: str | Path = DEFAULT_VAULT_PATH) -> Flask:
     app.extensions["active_session_id"] = None
     app.extensions["last_activity"] = None
     app.extensions["vault_lock"] = RLock()
+    app.extensions["authentication_limiter"] = AuthenticationRateLimiter(
+        max_attempts=5,
+        lockout_seconds=60,
+    )
 
     from web.routes import web_blueprint
 

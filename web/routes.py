@@ -1,15 +1,6 @@
 from flask import (
     Blueprint,
     current_app,
-    jsonify,
-    render_template,
-    request,
-    session,
-)
-
-from flask import (
-    Blueprint,
-    current_app,
     g,
     jsonify,
     render_template,
@@ -25,6 +16,32 @@ web_blueprint = Blueprint("web", __name__)
 
 
 SESSION_TIMEOUT_SECONDS = 10 * 60  # 10 minutes
+
+
+def _authentication_rate_limit_response():
+    """Return HTTP 429 when authentication is temporarily blocked."""
+
+    limiter = current_app.extensions["authentication_limiter"]
+
+    retry_after = limiter.retry_after()
+
+    if retry_after == 0:
+        return None
+
+    response = jsonify(
+        {
+            "success": False,
+            "error": (
+                "Too many failed authentication attempts. "
+                f"Try again in {retry_after} seconds."
+            ),
+            "retry_after": retry_after,
+        }
+    )
+
+    response.headers["Retry-After"] = str(retry_after)
+
+    return response, 429
 
 
 def _start_authenticated_session() -> str:
@@ -182,9 +199,17 @@ def unlock_vault():
         )
 
     vault_manager = current_app.extensions["vault_manager"]
+    limiter = current_app.extensions["authentication_limiter"]
+
+    rate_limit_response = _authentication_rate_limit_response()
+
+    if rate_limit_response is not None:
+        return rate_limit_response
 
     try:
         vault_manager.unlock(password)
+
+        limiter.reset()
 
         csrf_token = _start_authenticated_session()
 
@@ -199,6 +224,13 @@ def unlock_vault():
             404,
         )
     except ValueError as error:
+
+        limiter.record_failure()
+
+        rate_limit_response = _authentication_rate_limit_response()
+
+        if rate_limit_response is not None:
+            return rate_limit_response
         return (
             jsonify(
                 {
@@ -395,8 +427,21 @@ def change_master_password():
             400,
         )
 
+    limiter = current_app.extensions["authentication_limiter"]
+
+    rate_limit_response = _authentication_rate_limit_response()
+
+    if rate_limit_response is not None:
+        return rate_limit_response
+
     try:
         if not vault_manager.verify_master_password(current_password):
+            limiter.record_failure()
+
+            rate_limit_response = _authentication_rate_limit_response()
+
+            if rate_limit_response is not None:
+                return rate_limit_response
             return (
                 jsonify(
                     {
@@ -406,6 +451,8 @@ def change_master_password():
                 ),
                 403,
             )
+
+        limiter.reset()
 
         vault_manager.change_master_password(new_password)
 
