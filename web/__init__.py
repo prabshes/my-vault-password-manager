@@ -1,6 +1,6 @@
 from pathlib import Path
 from threading import RLock
-from flask import Flask
+from flask import Flask, request
 
 from core.constants import DEFAULT_VAULT_PATH
 from core.manager import VaultManager
@@ -37,5 +37,38 @@ def create_app(vault_path: str | Path = DEFAULT_VAULT_PATH) -> Flask:
     from web.routes import web_blueprint
 
     app.register_blueprint(web_blueprint)
+
+    @app.after_request
+    def apply_security_headers(response):
+        """Apply browser security and caching protections."""
+
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; "
+            "script-src 'self'; "
+            "style-src 'self'; "
+            "img-src 'self' data:; "
+            "font-src 'self'; "
+            "connect-src 'self'; "
+            "object-src 'none'; "
+            "frame-src 'none'; "
+            "frame-ancestors 'none'; "
+            "base-uri 'none'; "
+            "form-action 'self'"
+        )
+
+        response.headers["X-Content-Type-Options"] = "nosniff"
+
+        response.headers["X-Frame-Options"] = "DENY"
+
+        response.headers["Referrer-Policy"] = "no-referrer"
+
+        response.headers["Permissions-Policy"] = (
+            "camera=(), " "microphone=(), " "geolocation=(), " "payment=()"
+        )
+
+        if request.endpoint != "static":
+            response.headers["Cache-Control"] = "no-store"
+
+        return response
 
     return app
