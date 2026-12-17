@@ -1094,17 +1094,7 @@ function createEntryCard(entry) {
         return;
       }
 
-      setTimeout(async () => {
-        try {
-          if (navigator.clipboard && window.isSecureContext) {
-            await navigator.clipboard.writeText("");
-          }
-        } catch (error) {
-          // Ignore clipboard-clear errors.
-        }
-      }, 30000);
-
-      showDashboardMessage("Password copied.");
+      showDashboardMessage("Password copied. Clear your clipboard after use.");
 
       setTimeout(() => {
         if (isCurrentSession(generation)) {
