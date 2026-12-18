@@ -4,26 +4,35 @@ __pycache__/
 *.pyo
 *.pyd
 
-# Virtual Environment
+# Virtual environments
 venv/
+.venv/
 
 # IDE
 .vscode/
 .idea/
 
-# OS Files
+# OS files
 .DS_Store
 Thumbs.db
 
-# Test and Logs
+# Testing and logs
+.pytest_cache/
+.coverage
+htmlcov/
 *.log
 
-# Local Vault Data (never commit real secrets)
-data/vault.dat
+# Private vault data and backups
+/data/
+/backups/
+*.dat
+*.dat.tmp
+*.bak
 
-
-# Environment / Secrets
+# Environment and secrets
 .env
 .env.*
 *.pem
 *.key
+*.p12
+*.pfx
