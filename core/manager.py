@@ -1,4 +1,7 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
+from secrets import compare_digest
 
 from cryptography.exceptions import InvalidTag
 
@@ -13,9 +16,8 @@ from core.crypto import (
 from core.exceptions import VaultLockedError
 from core.generator import generate_password
 from core.storage import load_vault, save_vault
-from core.vault import Vault
 from core.validation import validate_master_password
-from secrets import compare_digest
+from core.vault import Vault
 
 
 class VaultManager:
@@ -54,12 +56,15 @@ class VaultManager:
                 "A vault already exists. Unlock it or allow overwrite."
             )
 
-        self._salt = generate_salt()
-        self._key = derive_key(password, self._salt)
-        self._vault = Vault()
+        salt = generate_salt()
+        key = derive_key(password, salt)
+        vault = Vault()
+        self._write_vault(vault, key, salt)
 
-        self.save()
-        return self._vault
+        self._salt = salt
+        self._key = key
+        self._vault = vault
+        return vault
 
     def unlock(self, password: str) -> Vault:
         vault_data = load_vault(self.filename)
@@ -81,23 +86,16 @@ class VaultManager:
 
         return self._vault
 
-    def save(self) -> None:
-        self._require_unlocked()
-
+    def _write_vault(self, vault: Vault, key: bytes, salt: bytes) -> None:
         nonce = generate_nonce()
+        ciphertext = encrypt(vault.to_json(), key, nonce)
+        save_vault(self.filename, salt, nonce, ciphertext)
 
-        ciphertext = encrypt(
-            self.vault.to_json(),
-            self._key,  # type: ignore[arg-type]
-            nonce,
-        )
-
-        save_vault(
-            self.filename,
-            self._salt,  # type: ignore[arg-type]
-            nonce,
-            ciphertext,
-        )
+    def save(self) -> None:
+        vault = self.vault
+        if self._key is None or self._salt is None:
+            raise VaultLockedError("The vault is locked.")
+        self._write_vault(vault, self._key, self._salt)
 
     def lock(self) -> None:
         self._vault = None
@@ -131,38 +129,40 @@ class VaultManager:
 
         new_salt = generate_salt()
         new_key = derive_key(new_password, new_salt)
-        new_nonce = generate_nonce()
-
-        ciphertext = encrypt(
-            self.vault.to_json(),
-            new_key,
-            new_nonce,
-        )
-
-        save_vault(
-            self.filename,
-            new_salt,
-            new_nonce,
-            ciphertext,
-        )
+        self._write_vault(self.vault, new_key, new_salt)
 
         # Update in-memory state only after saving succeeds.
         self._salt = new_salt
         self._key = new_key
 
+    @contextmanager
+    def _autosave(self, *, edit_id: str | None = None) -> Iterator[Vault]:
+        """Restore the live vault if an entry change cannot be saved."""
+        vault = self.vault
+        # Add and delete change membership. Only update mutates an entry in place.
+        entries = vault.passwords.copy()
+        edited = vault.get_entry(edit_id) if edit_id is not None else None
+        previous = vars(edited).copy() if edited is not None else {}
+        try:
+            yield vault
+            self.save()
+        except Exception:
+            vault.passwords[:] = entries
+            if edited is not None:
+                vars(edited).update(previous)
+            raise
+
     def add_password(self, **entry_data):
-        entry = self.vault.add_entry(**entry_data)
-        self.save()
-        return entry
+        with self._autosave() as vault:
+            return vault.add_entry(**entry_data)
 
     def update_password(self, entry_id: str, **changes):
-        entry = self.vault.update_entry(entry_id, **changes)
-        self.save()
-        return entry
+        with self._autosave(edit_id=entry_id) as vault:
+            return vault.update_entry(entry_id, **changes)
 
     def delete_password(self, entry_id: str) -> None:
-        self.vault.delete_entry(entry_id)
-        self.save()
+        with self._autosave() as vault:
+            vault.delete_entry(entry_id)
 
     def search_passwords(self, query: str):
         return self.vault.search(query)

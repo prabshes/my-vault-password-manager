@@ -614,3 +614,51 @@ def test_change_master_password_preserves_state_on_save_failure(tmp_path, monkey
     manager.unlock(old_password)
 
     assert manager.is_unlocked
+
+
+def _fail_write(*args, **kwargs):
+    raise OSError("Simulated disk write failure")
+
+
+def test_failed_creation_keeps_new_manager_locked(tmp_path, monkeypatch):
+    manager = VaultManager(tmp_path / "vault.dat")
+    monkeypatch.setattr("core.manager.save_vault", _fail_write)
+
+    with pytest.raises(OSError, match="Simulated"):
+        manager.create_vault(MASTER_PASSWORD)
+
+    assert not manager.is_unlocked
+    assert not manager.vault_exists()
+
+
+@pytest.mark.parametrize("operation", ["add", "update", "delete", "overwrite"])
+def test_failed_write_preserves_live_and_saved_entries(tmp_path, monkeypatch, operation):
+    path = tmp_path / "vault.dat"
+    manager = VaultManager(path)
+    vault = manager.create_vault(MASTER_PASSWORD)
+    first = manager.add_password(title="First", website="", username="demo", password="one")
+    manager.add_password(title="Second", website="", username="demo", password="two")
+    before = vault.to_json()
+    original_file = path.read_bytes()
+
+    with monkeypatch.context() as patch:
+        patch.setattr("core.manager.save_vault", _fail_write)
+        with pytest.raises(OSError, match="Simulated"):
+            if operation == "add":
+                manager.add_password(title="Third", website="", username="", password="three")
+            elif operation == "update":
+                manager.update_password(first.id, password="changed", favorite=True)
+            elif operation == "delete":
+                manager.delete_password(first.id)
+            else:
+                manager.create_vault("another-test-password", overwrite=True)
+
+    assert manager.vault is vault
+    assert vault.get_entry(first.id) is first
+    assert vault.to_json() == before
+    assert path.read_bytes() == original_file
+
+    # A later save, including a CLI save on exit, must not replay the failed change.
+    manager.save()
+    manager.lock()
+    assert manager.unlock(MASTER_PASSWORD).to_json() == before
