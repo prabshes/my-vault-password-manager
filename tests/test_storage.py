@@ -88,16 +88,6 @@ def test_load_vault_missing_file_raises_error(tmp_path):
         load_vault(vault_path)
 
 
-def test_load_vault_missing_file_raises_error(tmp_path):
-    vault_path = tmp_path / "missing-vault.dat"
-
-    with pytest.raises(
-        FileNotFoundError,
-        match="Vault not found:",
-    ):
-        load_vault(vault_path)
-
-
 def test_save_vault_creates_parent_directories(tmp_path):
     vault_path = tmp_path / "nested" / "vaults" / "vault.dat"
 

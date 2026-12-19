@@ -301,24 +301,6 @@ def test_delete_password_removes_entry(tmp_path):
 
     manager.delete_password(entry.id)
 
-    entries = manager.list_passwords()
-
-    assert entries == []
-
-
-def test_delete_password_removes_entry(tmp_path):
-    manager = VaultManager(tmp_path / "vault.dat")
-    manager.create_vault(MASTER_PASSWORD)
-
-    entry = manager.add_password(
-        title="Example",
-        website="https://example.com",
-        username="test-user",
-        password="TestPassword123!",
-    )
-
-    manager.delete_password(entry.id)
-
     assert manager.list_passwords() == []
 
 
