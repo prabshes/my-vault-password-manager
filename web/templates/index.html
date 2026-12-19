@@ -33,21 +33,21 @@
                 Checking vault status...
             </div>
 
-            <form id="create-vault-form" hidden>
+            <form id="create-vault-form" method="post" hidden>
                 <h2>Create Vault</h2>
 
                 <label for="create-password"> Master password </label>
 
-                <input id="create-password" name="password" type="password" minlength="12" required />
+                <input id="create-password" name="password" type="password" autocomplete="new-password" minlength="12" required />
 
                 <label for="confirm-password"> Confirm master password </label>
 
-                <input id="confirm-password" name="confirm_password" type="password" minlength="12" required />
+                <input id="confirm-password" name="confirm_password" type="password" autocomplete="new-password" minlength="12" required />
 
                 <button type="submit">Create Vault</button>
             </form>
 
-            <form id="unlock-vault-form" hidden>
+            <form id="unlock-vault-form" method="post" hidden>
                 <h2>Unlock Vault</h2>
 
                 <label for="unlock-password"> Master password </label>
@@ -137,7 +137,7 @@
 
             <div id="entry-modal" class="entry-modal" role="dialog" aria-modal="true" aria-labelledby="entry-form-title"
                 hidden>
-                <form id="add-entry-form" hidden>
+                <form id="add-entry-form" method="post" hidden>
                     <div class="modal-header">
                         <h2 id="entry-form-title">Add Password</h2>
 
