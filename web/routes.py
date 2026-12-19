@@ -18,6 +18,24 @@ web_blueprint = Blueprint("web", __name__)
 SESSION_TIMEOUT_SECONDS = 10 * 60  # 10 minutes
 
 
+def _error_response(message: str, status: int):
+    return jsonify({"success": False, "error": message}), status
+
+
+def _entry_metadata(entry):
+    """Only expose these fields to the dashboard. Never include the password."""
+    return {
+        "id": entry.id,
+        "title": entry.title,
+        "website": entry.website,
+        "username": entry.username,
+        "notes": entry.notes,
+        "favorite": entry.favorite,
+        "created_at": entry.created_at,
+        "updated_at": entry.updated_at,
+    }
+
+
 def _authentication_rate_limit_response():
     """Return HTTP 429 when authentication is temporarily blocked."""
 
@@ -126,6 +144,20 @@ def _session_is_authenticated(
     return True
 
 
+def _entry_access_error(vault_manager, *, require_csrf: bool):
+    """Check entry access in the same order for each entry route."""
+    if not vault_manager.is_unlocked:
+        return _error_response("The vault is locked.", 423)
+
+    if not _session_is_authenticated():
+        return _error_response("The vault session is locked.", 423)
+
+    if require_csrf and not _csrf_token_is_valid():
+        return _error_response("Invalid CSRF token.", 403)
+
+    return None
+
+
 @web_blueprint.before_request
 def check_vault_timeout():
     """Synchronize vault requests and enforce inactivity timeout."""
@@ -188,15 +220,7 @@ def unlock_vault():
     password = request_data.get("password")
 
     if not isinstance(password, str) or not password:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "Master password is required.",
-                }
-            ),
-            400,
-        )
+        return _error_response("Master password is required.", 400)
 
     vault_manager = current_app.extensions["vault_manager"]
     limiter = current_app.extensions["authentication_limiter"]
@@ -214,15 +238,7 @@ def unlock_vault():
         csrf_token = _start_authenticated_session()
 
     except FileNotFoundError:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "Vault file was not found.",
-                }
-            ),
-            404,
-        )
+        return _error_response("Vault file was not found.", 404)
     except ValueError as error:
 
         limiter.record_failure()
@@ -231,15 +247,7 @@ def unlock_vault():
 
         if rate_limit_response is not None:
             return rate_limit_response
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": str(error),
-                }
-            ),
-            401,
-        )
+        return _error_response(str(error), 401)
 
     return jsonify(
         {
@@ -256,43 +264,11 @@ def list_vault_entries():
 
     vault_manager = current_app.extensions["vault_manager"]
 
-    if not vault_manager.is_unlocked:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "The vault is locked.",
-                }
-            ),
-            423,
-        )
+    error = _entry_access_error(vault_manager, require_csrf=False)
+    if error is not None:
+        return error
 
-    if not _session_is_authenticated():
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "The vault session is locked.",
-                }
-            ),
-            423,
-        )
-
-    password_entries = vault_manager.list_passwords()
-
-    entries = [
-        {
-            "id": entry.id,
-            "title": entry.title,
-            "website": entry.website,
-            "username": entry.username,
-            "notes": entry.notes,
-            "favorite": entry.favorite,
-            "created_at": entry.created_at,
-            "updated_at": entry.updated_at,
-        }
-        for entry in password_entries
-    ]
+    entries = [_entry_metadata(entry) for entry in vault_manager.list_passwords()]
 
     return jsonify(
         {
@@ -307,26 +283,10 @@ def list_vault_entries():
 def lock_vault():
     """Lock the vault and clear decrypted state."""
     if not _session_is_authenticated():
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "The vault session is locked.",
-                }
-            ),
-            423,
-        )
+        return _error_response("The vault session is locked.", 423)
 
     if not _csrf_token_is_valid():
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "Invalid CSRF token.",
-                }
-            ),
-            403,
-        )
+        return _error_response("Invalid CSRF token.", 403)
 
     vault_manager = current_app.extensions["vault_manager"]
 
@@ -349,39 +309,15 @@ def change_master_password():
     vault_manager = current_app.extensions["vault_manager"]
 
     if not vault_manager.is_unlocked or not _session_is_authenticated():
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "The vault session is locked.",
-                }
-            ),
-            423,
-        )
+        return _error_response("The vault session is locked.", 423)
 
     if not _csrf_token_is_valid():
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "Invalid CSRF token.",
-                }
-            ),
-            403,
-        )
+        return _error_response("Invalid CSRF token.", 403)
 
     request_data = request.get_json(silent=True)
 
     if not isinstance(request_data, dict):
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "Invalid request data.",
-                }
-            ),
-            400,
-        )
+        return _error_response("Invalid request data.", 400)
 
     current_password = request_data.get("current_password")
     new_password = request_data.get("new_password")
@@ -395,37 +331,13 @@ def change_master_password():
             confirm_password,
         )
     ):
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "All password fields are required.",
-                }
-            ),
-            400,
-        )
+        return _error_response("All password fields are required.", 400)
 
     if new_password != confirm_password:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "New passwords do not match.",
-                }
-            ),
-            400,
-        )
+        return _error_response("New passwords do not match.", 400)
 
     if current_password == new_password:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "Choose a different master password.",
-                }
-            ),
-            400,
-        )
+        return _error_response("Choose a different master password.", 400)
 
     limiter = current_app.extensions["authentication_limiter"]
 
@@ -442,43 +354,19 @@ def change_master_password():
 
             if rate_limit_response is not None:
                 return rate_limit_response
-            return (
-                jsonify(
-                    {
-                        "success": False,
-                        "error": "Current master password is incorrect.",
-                    }
-                ),
-                403,
-            )
+            return _error_response("Current master password is incorrect.", 403)
 
         limiter.reset()
 
         vault_manager.change_master_password(new_password)
 
     except ValueError as error:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": str(error),
-                }
-            ),
-            400,
-        )
+        return _error_response(str(error), 400)
 
     except Exception:
         current_app.logger.error("Master password change failed.")
 
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "Unable to change master password.",
-                }
-            ),
-            500,
-        )
+        return _error_response("Unable to change master password.", 500)
 
     _lock_active_vault()
     session.clear()
@@ -506,50 +394,13 @@ def create_vault_entry():
     favorite = request_data.get("favorite", False)
 
     if not isinstance(password, str) or not password:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "Password is required.",
-                }
-            ),
-            400,
-        )
+        return _error_response("Password is required.", 400)
 
     vault_manager = current_app.extensions["vault_manager"]
 
-    if not vault_manager.is_unlocked:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "The vault is locked.",
-                }
-            ),
-            423,
-        )
-
-    if not _session_is_authenticated():
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "The vault session is locked.",
-                }
-            ),
-            423,
-        )
-
-    if not _csrf_token_is_valid():
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "Invalid CSRF token.",
-                }
-            ),
-            403,
-        )
+    error = _entry_access_error(vault_manager, require_csrf=True)
+    if error is not None:
+        return error
 
     entry = vault_manager.add_password(
         title=title,
@@ -564,16 +415,7 @@ def create_vault_entry():
         jsonify(
             {
                 "success": True,
-                "entry": {
-                    "id": entry.id,
-                    "title": entry.title,
-                    "website": entry.website,
-                    "username": entry.username,
-                    "notes": entry.notes,
-                    "favorite": entry.favorite,
-                    "created_at": entry.created_at,
-                    "updated_at": entry.updated_at,
-                },
+                "entry": _entry_metadata(entry),
             }
         ),
         201,
@@ -586,41 +428,15 @@ def get_entry_password(entry_id):
 
     vault_manager = current_app.extensions["vault_manager"]
 
-    if not vault_manager.is_unlocked:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "The vault is locked.",
-                }
-            ),
-            423,
-        )
-
-    if not _session_is_authenticated():
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "The vault session is locked.",
-                }
-            ),
-            423,
-        )
+    error = _entry_access_error(vault_manager, require_csrf=False)
+    if error is not None:
+        return error
 
     try:
         entry = vault_manager.vault.get_entry(entry_id)
 
     except EntryNotFoundError:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "Password entry not found.",
-                }
-            ),
-            404,
-        )
+        return _error_response("Password entry not found.", 404)
 
     response = jsonify(
         {
@@ -649,61 +465,16 @@ def update_vault_entry(entry_id):
 
     vault_manager = current_app.extensions["vault_manager"]
 
-    if not vault_manager.is_unlocked:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "The vault is locked.",
-                }
-            ),
-            423,
-        )
-
-    if not _session_is_authenticated():
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "The vault session is locked.",
-                }
-            ),
-            423,
-        )
-
-    if not _csrf_token_is_valid():
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "Invalid CSRF token.",
-                }
-            ),
-            403,
-        )
+    error = _entry_access_error(vault_manager, require_csrf=True)
+    if error is not None:
+        return error
 
     try:
         existing_entry = vault_manager.vault.get_entry(entry_id)
     except VaultLockedError:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "The vault is locked.",
-                }
-            ),
-            423,
-        )
+        return _error_response("The vault is locked.", 423)
     except EntryNotFoundError:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "Password entry not found.",
-                }
-            ),
-            404,
-        )
+        return _error_response("Password entry not found.", 404)
 
     if not isinstance(password, str) or not password:
         password = existing_entry.password
@@ -719,39 +490,14 @@ def update_vault_entry(entry_id):
             favorite=bool(favorite),
         )
     except VaultLockedError:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "The vault is locked.",
-                }
-            ),
-            423,
-        )
+        return _error_response("The vault is locked.", 423)
     except EntryNotFoundError:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "Password entry not found.",
-                }
-            ),
-            404,
-        )
+        return _error_response("Password entry not found.", 404)
 
     return jsonify(
         {
             "success": True,
-            "entry": {
-                "id": entry.id,
-                "title": entry.title,
-                "website": entry.website,
-                "username": entry.username,
-                "notes": entry.notes,
-                "favorite": entry.favorite,
-                "created_at": entry.created_at,
-                "updated_at": entry.updated_at,
-            },
+            "entry": _entry_metadata(entry),
         }
     )
 
@@ -762,61 +508,16 @@ def delete_vault_entry(entry_id):
 
     vault_manager = current_app.extensions["vault_manager"]
 
-    if not vault_manager.is_unlocked:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "The vault is locked.",
-                }
-            ),
-            423,
-        )
-
-    if not _session_is_authenticated():
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "The vault session is locked.",
-                }
-            ),
-            423,
-        )
-
-    if not _csrf_token_is_valid():
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "Invalid CSRF token.",
-                }
-            ),
-            403,
-        )
+    error = _entry_access_error(vault_manager, require_csrf=True)
+    if error is not None:
+        return error
 
     try:
         vault_manager.delete_password(entry_id)
     except VaultLockedError:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "The vault is locked.",
-                }
-            ),
-            423,
-        )
+        return _error_response("The vault is locked.", 423)
     except EntryNotFoundError:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "Password entry not found.",
-                }
-            ),
-            404,
-        )
+        return _error_response("Password entry not found.", 404)
 
     return jsonify(
         {
@@ -835,39 +536,15 @@ def create_vault():
     confirm_password = request_data.get("confirm_password")
 
     if not isinstance(password, str) or not password:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "Master password is required.",
-                }
-            ),
-            400,
-        )
+        return _error_response("Master password is required.", 400)
 
     if password != confirm_password:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "Master passwords do not match.",
-                }
-            ),
-            400,
-        )
+        return _error_response("Master passwords do not match.", 400)
 
     vault_manager = current_app.extensions["vault_manager"]
 
     if vault_manager.vault_exists():
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": "A vault already exists.",
-                }
-            ),
-            409,
-        )
+        return _error_response("A vault already exists.", 409)
 
     try:
         vault_manager.create_vault(password)
@@ -875,15 +552,7 @@ def create_vault():
         csrf_token = _start_authenticated_session()
 
     except ValueError as error:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": str(error),
-                }
-            ),
-            400,
-        )
+        return _error_response(str(error), 400)
 
     return (
         jsonify(
@@ -912,15 +581,7 @@ def generate_password():
             include_symbols=bool(include_symbols),
         )
     except (TypeError, ValueError) as error:
-        return (
-            jsonify(
-                {
-                    "success": False,
-                    "error": str(error),
-                }
-            ),
-            400,
-        )
+        return _error_response(str(error), 400)
 
     return jsonify(
         {
