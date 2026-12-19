@@ -167,4 +167,15 @@ Possible future improvements include:
 
 ## License
 
-No license has been selected yet.
+My Vault Password Manager is released under the [MIT License](LICENSE).
+
+Copyright (c) 2026 Prabin Shrestha.
+
+You may use, modify and distribute the original project code in accordance
+with the MIT License.
+
+Third-party libraries, icons and trademarks retain their respective
+licences and usage restrictions.
+
+See [Third-Party Notices](THIRD_PARTY_NOTICES.md) for additional
+attribution and licensing information.
