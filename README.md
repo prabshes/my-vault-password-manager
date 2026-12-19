@@ -97,14 +97,14 @@ a service restart, and session invalidation in the browser.
 
 ## Documentation
 
-| Guide | What you'll find |
-| --- | --- |
-| [Architecture](docs/architecture.md) | Project layout, components and vault file format |
-| [Security](docs/security.md) | Encryption, session handling, rate limiting and limitations |
-| [Deployment](docs/deployment.md) | Installation, CLI, Gunicorn, Nginx, HTTPS and systemd |
-| [Backup and recovery](docs/backup-recovery.md) | How to verify an encrypted copy and practise restoring it |
-| [Testing](docs/testing.md) | Automated tests, manual checks and development workflow |
-| [Changelog](CHANGELOG.md) | CLI release and unreleased web changes |
+| Guide                                          | What you'll find                                            |
+| ---------------------------------------------- | ----------------------------------------------------------- |
+| [Architecture](docs/architecture.md)           | Project layout, components and vault file format            |
+| [Security](docs/security.md)                   | Encryption, session handling, rate limiting and limitations |
+| [Deployment](docs/deployment.md)               | Installation, CLI, Gunicorn, Nginx, HTTPS and systemd       |
+| [Backup and recovery](docs/backup-recovery.md) | How to verify an encrypted copy and practise restoring it   |
+| [Testing](docs/testing.md)                     | Automated tests, manual checks and development workflow     |
+| [Changelog](CHANGELOG.md)                      | CLI release and unreleased web changes                      |
 
 ## Project background
 
