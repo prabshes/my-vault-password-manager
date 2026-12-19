@@ -361,7 +361,7 @@ function showAddEntryForm() {
 
   entryFormTitle.textContent = "Add New Password";
 
-  document.querySelector("#entry-password").placeholder =
+  entryPasswordInput.placeholder =
     "Enter or generate password";
 
   entryModal.hidden = false;
@@ -414,8 +414,6 @@ async function generateEntryPassword() {
 
   isGeneratingPassword = true;
   generatePasswordButton.disabled = true;
-
-  const entryPasswordInput = document.querySelector("#entry-password");
 
   showEntryFormMessage("Generating password...");
 
@@ -477,8 +475,6 @@ function showEditEntryForm(entry) {
 
   document.querySelector("#entry-favorite").checked = entry.favorite;
 
-  const entryPasswordInput = document.querySelector("#entry-password");
-
   entryPasswordInput.value = "";
 
   entryPasswordInput.placeholder = "Leave blank to keep current password";
@@ -507,7 +503,7 @@ async function createEntry(event) {
 
   const username = document.querySelector("#entry-username").value;
 
-  const password = document.querySelector("#entry-password").value;
+  const password = entryPasswordInput.value;
 
   const notes = document.querySelector("#entry-notes").value;
 
@@ -856,6 +852,22 @@ function handleLockedResponse(response, data) {
   return true;
 }
 
+// Fetch on demand for Reveal or Copy. Never cache plaintext on the entry.
+async function requestEntryPassword(entryId, generation) {
+  const response = await fetch(`/api/vault/entries/${entryId}/password`);
+  const data = await response.json();
+
+  if (!isCurrentSession(generation) || handleLockedResponse(response, data)) {
+    return null;
+  }
+
+  if (!response.ok) {
+    throw new Error(data.error || "Unable to load password.");
+  }
+
+  return data.password;
+}
+
 // Builds and returns one password entry card.
 function createEntryCard(entry) {
   const card = document.createElement("article");
@@ -913,6 +925,12 @@ function createEntryCard(entry) {
   favoriteButton.innerHTML = '<i data-lucide="star"></i>';
 
   favoriteButton.addEventListener("click", async () => {
+    if (!csrfToken) {
+      return;
+    }
+
+    const generation = captureSessionGeneration();
+
     favoriteButton.disabled = true;
 
     try {
@@ -934,6 +952,10 @@ function createEntryCard(entry) {
 
       const data = await response.json();
 
+      if (!isCurrentSession(generation)) {
+        return;
+      }
+
       if (!response.ok) {
         if (handleLockedResponse(response, data)) {
           return;
@@ -944,7 +966,9 @@ function createEntryCard(entry) {
 
       await loadVaultEntries();
     } catch (error) {
-      showDashboardMessage(error.message);
+      if (isCurrentSession(generation)) {
+        showDashboardMessage(error.message);
+      }
     } finally {
       favoriteButton.disabled = false;
     }
@@ -1072,23 +1096,12 @@ function createEntryCard(entry) {
     const generation = captureSessionGeneration();
 
     try {
-      const response = await fetch(`/api/vault/entries/${entry.id}/password`);
-
-      const data = await response.json();
-
-      if (!isCurrentSession(generation)) {
+      const password = await requestEntryPassword(entry.id, generation);
+      if (password === null || !isCurrentSession(generation)) {
         return;
       }
 
-      if (!response.ok) {
-        if (handleLockedResponse(response, data)) {
-          return;
-        }
-
-        throw new Error(data.error || "Unable to load password.");
-      }
-
-      await navigator.clipboard.writeText(data.password);
+      await navigator.clipboard.writeText(password);
 
       if (!isCurrentSession(generation)) {
         return;
@@ -1142,6 +1155,7 @@ function createEntryCard(entry) {
       setButtonIcon(revealButton, "eye");
 
       revealButton.title = "Reveal";
+      revealButton.setAttribute("aria-label", `Reveal password for ${entry.title}`);
 
       return;
     }
@@ -1151,29 +1165,19 @@ function createEntryCard(entry) {
     setButtonIcon(revealButton, "loader-circle");
 
     try {
-      const response = await fetch(`/api/vault/entries/${entry.id}/password`);
-
-      const data = await response.json();
-
-      if (!isCurrentSession(generation)) {
+      const password = await requestEntryPassword(entry.id, generation);
+      if (password === null || !isCurrentSession(generation)) {
         return;
       }
 
-      if (!response.ok) {
-        if (handleLockedResponse(response, data)) {
-          return;
-        }
-
-        throw new Error(data.error || "Unable to load password.");
-      }
-
-      passwordValue.textContent = data.password;
+      passwordValue.textContent = password;
 
       passwordValue.dataset.revealed = "true";
 
       setButtonIcon(revealButton, "eye-off");
 
       revealButton.title = "Hide";
+      revealButton.setAttribute("aria-label", `Hide password for ${entry.title}`);
     } catch (error) {
       if (isCurrentSession(generation)) {
         showDashboardMessage(error.message);
@@ -1223,6 +1227,12 @@ function createEntryCard(entry) {
   deleteButton.className = "icon-button delete-icon-button";
 
   deleteButton.addEventListener("click", async () => {
+    if (!csrfToken) {
+      return;
+    }
+
+    const generation = captureSessionGeneration();
+
     const confirmed = window.confirm(
       `Delete "${entry.title}"? This cannot be undone.`,
     );
@@ -1243,6 +1253,10 @@ function createEntryCard(entry) {
 
       const data = await response.json();
 
+      if (!isCurrentSession(generation)) {
+        return;
+      }
+
       if (!response.ok) {
         if (handleLockedResponse(response, data)) {
           return;
@@ -1252,13 +1266,21 @@ function createEntryCard(entry) {
 
       await loadVaultEntries();
 
+      if (!isCurrentSession(generation)) {
+        return;
+      }
+
       showDashboardMessage("Password entry deleted successfully.");
 
       setTimeout(() => {
-        clearDashboardMessage();
+        if (isCurrentSession(generation)) {
+          clearDashboardMessage();
+        }
       }, 4000);
     } catch (error) {
-      showDashboardMessage(error.message);
+      if (isCurrentSession(generation)) {
+        showDashboardMessage(error.message);
+      }
     }
   });
 
@@ -1677,29 +1699,26 @@ document
   .querySelector("#lock-vault-button")
   .addEventListener("click", lockVault);
 
-// Toggles master password visibility.
+// Keep the input type, icon and accessible label in sync.
+function setPasswordVisibility(input, button, label, visible) {
+  input.type = visible ? "text" : "password";
+  setButtonIcon(button, visible ? "eye-off" : "eye");
+  button.setAttribute("aria-label", `${visible ? "Hide" : "Show"} ${label}`);
+}
+
 const toggleMasterPassword = document.querySelector("#toggle-master-password");
 
 toggleMasterPassword.addEventListener("click", () => {
-  const isHidden = passwordInput.type === "password";
-
-  passwordInput.type = isHidden ? "text" : "password";
-
-  setButtonIcon(toggleMasterPassword, isHidden ? "eye-off" : "eye");
-
-  toggleMasterPassword.setAttribute(
-    "aria-label",
-    isHidden ? "Hide master password" : "Show master password",
+  setPasswordVisibility(
+    passwordInput,
+    toggleMasterPassword,
+    "master password",
+    passwordInput.type === "password",
   );
 });
 
-// Resets master password visibility to hidden.
 function resetMasterPasswordVisibility() {
-  passwordInput.type = "password";
-
-  setButtonIcon(toggleMasterPassword, "eye");
-
-  toggleMasterPassword.setAttribute("aria-label", "Show master password");
+  setPasswordVisibility(passwordInput, toggleMasterPassword, "master password", false);
 }
 
 filterAllButton.addEventListener("click", () => setEntryFilter("all"));
@@ -1724,30 +1743,19 @@ cancelMasterPasswordChangeButton.addEventListener(
 
 changeMasterPasswordForm.addEventListener("submit", changeMasterPassword);
 
-// Toggles entry password visibility.
 toggleEntryPassword.addEventListener("click", () => {
-  const isHidden = entryPasswordInput.type === "password";
-
-  entryPasswordInput.type = isHidden ? "text" : "password";
-
-  setButtonIcon(toggleEntryPassword, isHidden ? "eye-off" : "eye");
-
-  toggleEntryPassword.setAttribute(
-    "aria-label",
-    isHidden ? "Hide entry password" : "Show entry password",
+  setPasswordVisibility(
+    entryPasswordInput,
+    toggleEntryPassword,
+    "entry password",
+    entryPasswordInput.type === "password",
   );
 });
 
-// Resets entry password visibility.
 function resetEntryPasswordVisibility() {
-  entryPasswordInput.type = "password";
-
-  setButtonIcon(toggleEntryPassword, "eye");
-
-  toggleEntryPassword.setAttribute("aria-label", "Show entry password");
+  setPasswordVisibility(entryPasswordInput, toggleEntryPassword, "entry password", false);
 }
 
-// Handles keyboard navigation inside the password modal.
 // Handles keyboard navigation inside the active modal.
 document.addEventListener("keydown", (event) => {
   const activeModal = !masterPasswordModal.hidden
