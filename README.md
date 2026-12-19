@@ -4,7 +4,7 @@ My Vault is a single-user Python password manager with a terminal menu and a
 responsive web dashboard. Both interfaces use the same encrypted file. You can
 run the CLI locally or host the web app on a private network.
 
-[Quick start](#quick-start) · [Security](docs/security.md) · [Deployment](docs/deployment.md) · [Recovery](docs/backup-recovery.md) · [Changelog](CHANGELOG.md)
+[Quick start](#quick-start) · [Screenshots](#screenshots) · [Security](docs/security.md) · [Deployment](docs/deployment.md) · [Recovery](docs/backup-recovery.md) · [Changelog](CHANGELOG.md)
 
 > **Educational project.** My Vault has not had an independent security audit.
 > Try it with dummy credentials. Keep a separate recovery method for important
@@ -17,6 +17,45 @@ run the CLI locally or host the web app on a private network.
 - Generate a password when creating or updating an entry.
 - Reveal or copy a password on demand. Clear the clipboard yourself after use.
 - Switch between light and dark themes on desktop or mobile.
+
+## Screenshots
+
+All screenshots were captured using a separate demonstration vault containing
+fictional accounts and randomly generated passwords.
+
+### Dashboard
+
+![My Vault dashboard in dark mode](docs/images/dashboard-dark.png)
+
+<details>
+<summary><strong>View more screenshots</strong></summary>
+
+### Light Mode Dashboard
+
+![My Vault dashboard in light mode](docs/images/dashboard-light.png)
+
+### Vault Authentication
+
+|                            Light Mode                             |                            Dark Mode                            |
+| :---------------------------------------------------------------: | :-------------------------------------------------------------: |
+| ![Unlock vault in light mode](docs/images/unlock-vault-light.png) | ![Unlock vault in dark mode](docs/images/unlock-vault-dark.png) |
+
+### Password Management
+
+|                      Add Password and Password Generator                       |                           Change Master Password                           |
+| :----------------------------------------------------------------------------: | :------------------------------------------------------------------------: |
+| ![Add password with built-in password generator](docs/images/add-password.png) | ![Change master password securely](docs/images/change-master-password.png) |
+
+### Mobile Interface
+
+The responsive dashboard adapts to smaller screens with a single-column
+layout and touch-friendly controls.
+
+<p align="center">
+  <img src="docs/images/dashboard-mobile.png" alt="My Vault mobile dashboard in dark mode" width="320">
+</p>
+
+</details>
 
 ## Quick start
 
