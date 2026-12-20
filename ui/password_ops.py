@@ -22,6 +22,37 @@ def prompt_password_length(default: int = 20) -> int | None:
     return int(length_text)
 
 
+def _prompt_generated_password(manager: VaultManager) -> str | None:
+    length = prompt_password_length()
+    if length is None:
+        return None
+
+    try:
+        return manager.generate_password(length)
+    except ValueError as error:
+        print(f"\n{error}\n")
+        return None
+
+
+def _prompt_entry_password(manager: VaultManager, *, editing: bool = False) -> str | None:
+    """Return a generated or confirmed password, or None to cancel the operation."""
+    if ask_yes_no("Generate a secure password? (y/n): "):
+        password = _prompt_generated_password(manager)
+        if password is not None:
+            print(f"\nGenerated password: {password}")
+        return password
+
+    password = getpass("New password: " if editing else "Password: ")
+    confirmation = getpass("Confirm new password: " if editing else "Confirm password: ")
+    if password != confirmation:
+        print("\nPasswords do not match.\n")
+        return None
+    if not password:
+        print("\nPassword cannot be empty.\n")
+        return None
+    return password
+
+
 def select_entry(manager: VaultManager, action: str):
     """Allow the user to select an entry by its displayed number."""
 
@@ -64,31 +95,9 @@ def add_password(manager: VaultManager) -> None:
         print("\nA title or website is required.\n")
         return
 
-    if ask_yes_no("Generate a secure password? (y/n): "):
-        length = prompt_password_length()
-
-        if length is None:
-            return
-
-        try:
-            password = manager.generate_password(length)
-        except ValueError as error:
-            print(f"\n{error}\n")
-            return
-
-        print(f"\nGenerated password: {password}")
-
-    else:
-        password = getpass("Password: ")
-        confirmation = getpass("Confirm password: ")
-
-        if password != confirmation:
-            print("\nPasswords do not match.\n")
-            return
-
-        if not password:
-            print("\nPassword cannot be empty.\n")
-            return
+    password = _prompt_entry_password(manager)
+    if password is None:
+        return
 
     notes = input("Notes (optional): ").strip()
 
@@ -159,31 +168,9 @@ def update_password(manager: VaultManager) -> None:
     password = None
 
     if ask_yes_no("Change password? (y/n): "):
-        if ask_yes_no("Generate a secure password? (y/n): "):
-            length = prompt_password_length()
-
-            if length is None:
-                return
-
-            try:
-                password = manager.generate_password(length)
-            except ValueError as error:
-                print(f"\n{error}\n")
-                return
-
-            print(f"\nGenerated password: {password}")
-
-        else:
-            password = getpass("New password: ")
-            confirmation = getpass("Confirm new password: ")
-
-            if password != confirmation:
-                print("\nPasswords do not match.\n")
-                return
-
-            if not password:
-                print("\nPassword cannot be empty.\n")
-                return
+        password = _prompt_entry_password(manager, editing=True)
+        if password is None:
+            return
 
     favorite_answer = (
         input(f"Favorite " f"({'yes' if entry.favorite else 'no'}) " "[y/n/keep]: ")
@@ -248,18 +235,9 @@ def generate_password_menu(
 ) -> None:
     """Generate a standalone secure password."""
 
-    length = prompt_password_length()
-
-    if length is None:
-        return
-
-    try:
-        password = manager.generate_password(length)
-    except ValueError as error:
-        print(f"\n{error}\n")
-        return
-
-    print(f"\nGenerated password:\n{password}\n")
+    password = _prompt_generated_password(manager)
+    if password is not None:
+        print(f"\nGenerated password:\n{password}\n")
 
 
 def change_master_password(
