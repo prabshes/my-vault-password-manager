@@ -380,20 +380,34 @@ def change_master_password():
     )
 
 
+def _entry_fields() -> dict | None:
+    """Keep only writable fields and distinguish omitted values from empty strings."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return None
+
+    fields = {}
+    for key in ("title", "website", "username", "password", "notes"):
+        if key in data:
+            if not isinstance(data[key], str):
+                return None
+            fields[key] = data[key]
+
+    if "favorite" in data:
+        if not isinstance(data["favorite"], bool):
+            return None
+        fields["favorite"] = data["favorite"]
+    return fields
+
+
 @web_blueprint.post("/api/vault/entries")
 def create_vault_entry():
     """Create a new password entry when the vault is unlocked."""
 
-    request_data = request.get_json(silent=True) or {}
-
-    title = request_data.get("title", "")
-    website = request_data.get("website", "")
-    username = request_data.get("username", "")
-    password = request_data.get("password")
-    notes = request_data.get("notes", "")
-    favorite = request_data.get("favorite", False)
-
-    if not isinstance(password, str) or not password:
+    fields = _entry_fields()
+    if fields is None:
+        return _error_response("Invalid entry data.", 400)
+    if not fields.get("password"):
         return _error_response("Password is required.", 400)
 
     vault_manager = current_app.extensions["vault_manager"]
@@ -403,12 +417,12 @@ def create_vault_entry():
         return error
 
     entry = vault_manager.add_password(
-        title=title,
-        website=website,
-        username=username,
-        password=password,
-        notes=notes,
-        favorite=bool(favorite),
+        title=fields.get("title", ""),
+        website=fields.get("website", ""),
+        username=fields.get("username", ""),
+        password=fields["password"],
+        notes=fields.get("notes", ""),
+        favorite=fields.get("favorite", False),
     )
 
     return (
@@ -454,41 +468,24 @@ def get_entry_password(entry_id):
 def update_vault_entry(entry_id):
     """Update an existing password entry when the vault is unlocked."""
 
-    request_data = request.get_json(silent=True) or {}
-
-    title = request_data.get("title", "")
-    website = request_data.get("website", "")
-    username = request_data.get("username", "")
-    password = request_data.get("password")
-    notes = request_data.get("notes", "")
-    favorite = request_data.get("favorite", False)
-
     vault_manager = current_app.extensions["vault_manager"]
 
     error = _entry_access_error(vault_manager, require_csrf=True)
     if error is not None:
         return error
 
-    try:
-        existing_entry = vault_manager.vault.get_entry(entry_id)
-    except VaultLockedError:
-        return _error_response("The vault is locked.", 423)
-    except EntryNotFoundError:
-        return _error_response("Password entry not found.", 404)
+    changes = _entry_fields()
+    if changes is None:
+        return _error_response("Invalid entry data.", 400)
 
-    if not isinstance(password, str) or not password:
-        password = existing_entry.password
+    # A blank password in the edit form means keep the stored password.
+    if changes.get("password") == "":
+        del changes["password"]
+    if not changes:
+        return _error_response("No entry fields supplied.", 400)
 
     try:
-        entry = vault_manager.update_password(
-            entry_id,
-            title=title,
-            website=website,
-            username=username,
-            password=password,
-            notes=notes,
-            favorite=bool(favorite),
-        )
+        entry = vault_manager.update_password(entry_id, **changes)
     except VaultLockedError:
         return _error_response("The vault is locked.", 423)
     except EntryNotFoundError:
