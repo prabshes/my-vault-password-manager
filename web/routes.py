@@ -215,7 +215,9 @@ def vault_status():
 def unlock_vault():
     """Unlock the encrypted vault using a submitted master password."""
 
-    request_data = request.get_json(silent=True) or {}
+    request_data = request.get_json(silent=True)
+    if not isinstance(request_data, dict):
+        return _error_response("Invalid request data.", 400)
     password = request_data.get("password")
 
     if not isinstance(password, str) or not password:
@@ -525,7 +527,9 @@ def delete_vault_entry(entry_id):
 def create_vault():
     """Create a new encrypted vault using a master password."""
 
-    request_data = request.get_json(silent=True) or {}
+    request_data = request.get_json(silent=True)
+    if not isinstance(request_data, dict):
+        return _error_response("Invalid request data.", 400)
 
     password = request_data.get("password")
     confirm_password = request_data.get("confirm_password")
@@ -565,15 +569,19 @@ def create_vault():
 def generate_password():
     """Generate a secure password using the existing core generator."""
 
-    request_data = request.get_json(silent=True) or {}
+    request_data = request.get_json(silent=True)
+    if not isinstance(request_data, dict):
+        return _error_response("Invalid request data.", 400)
 
     length = request_data.get("length", 20)
     include_symbols = request_data.get("include_symbols", True)
+    if not isinstance(include_symbols, bool):
+        return _error_response("include_symbols must be a boolean.", 400)
 
     try:
         password = current_app.extensions["vault_manager"].generate_password(
             length=length,
-            include_symbols=bool(include_symbols),
+            include_symbols=include_symbols,
         )
     except (TypeError, ValueError) as error:
         return _error_response(str(error), 400)
