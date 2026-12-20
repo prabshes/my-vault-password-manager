@@ -120,9 +120,7 @@ def _enforce_session_timeout() -> bool:
     return False
 
 
-def _session_is_authenticated(
-    refresh_activity: bool = True,
-) -> bool:
+def _session_is_authenticated() -> bool:
     """Validate the browser session and enforce inactivity timeout."""
 
     _enforce_session_timeout()
@@ -138,10 +136,19 @@ def _session_is_authenticated(
         session.clear()
         return False
 
-    if refresh_activity:
-        current_app.extensions["last_activity"] = monotonic()
-
     return True
+
+
+def _session_access_error(*, require_csrf: bool):
+    """Refresh activity only after the session and required token checks pass."""
+    if not _session_is_authenticated():
+        return _error_response("The vault session is locked.", 423)
+
+    if require_csrf and not _csrf_token_is_valid():
+        return _error_response("Invalid CSRF token.", 403)
+
+    current_app.extensions["last_activity"] = monotonic()
+    return None
 
 
 def _entry_access_error(vault_manager, *, require_csrf: bool):
@@ -149,13 +156,7 @@ def _entry_access_error(vault_manager, *, require_csrf: bool):
     if not vault_manager.is_unlocked:
         return _error_response("The vault is locked.", 423)
 
-    if not _session_is_authenticated():
-        return _error_response("The vault session is locked.", 423)
-
-    if require_csrf and not _csrf_token_is_valid():
-        return _error_response("Invalid CSRF token.", 403)
-
-    return None
+    return _session_access_error(require_csrf=require_csrf)
 
 
 @web_blueprint.before_request
@@ -191,9 +192,7 @@ def vault_status():
 
     vault_manager = current_app.extensions["vault_manager"]
 
-    is_authenticated = vault_manager.is_unlocked and _session_is_authenticated(
-        refresh_activity=False
-    )
+    is_authenticated = vault_manager.is_unlocked and _session_is_authenticated()
 
     data = {
         "vault_exists": vault_manager.vault_exists(),
@@ -282,11 +281,9 @@ def list_vault_entries():
 @web_blueprint.post("/api/vault/lock")
 def lock_vault():
     """Lock the vault and clear decrypted state."""
-    if not _session_is_authenticated():
-        return _error_response("The vault session is locked.", 423)
-
-    if not _csrf_token_is_valid():
-        return _error_response("Invalid CSRF token.", 403)
+    error = _session_access_error(require_csrf=True)
+    if error is not None:
+        return error
 
     vault_manager = current_app.extensions["vault_manager"]
 
@@ -308,11 +305,12 @@ def change_master_password():
 
     vault_manager = current_app.extensions["vault_manager"]
 
-    if not vault_manager.is_unlocked or not _session_is_authenticated():
+    if not vault_manager.is_unlocked:
         return _error_response("The vault session is locked.", 423)
 
-    if not _csrf_token_is_valid():
-        return _error_response("Invalid CSRF token.", 403)
+    error = _session_access_error(require_csrf=True)
+    if error is not None:
+        return error
 
     request_data = request.get_json(silent=True)
 
