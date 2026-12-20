@@ -2,9 +2,9 @@
 
 [Back to My Vault](README.md)
 
-## Unreleased
+## v2.0.0 — CLI and Web Interface (2026-12-20)
 
-The web phase added:
+### Web interface
 
 - Flask application factory
 - JSON API

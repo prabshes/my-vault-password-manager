@@ -143,7 +143,7 @@ a service restart, and session invalidation in the browser.
 | [Deployment](docs/deployment.md)               | Installation, CLI, Gunicorn, Nginx, HTTPS and systemd       |
 | [Backup and recovery](docs/backup-recovery.md) | How to verify an encrypted copy and practise restoring it   |
 | [Testing](docs/testing.md)                     | Automated tests, manual checks and development workflow     |
-| [Changelog](CHANGELOG.md)                      | CLI release and unreleased web changes                      |
+| [Changelog](CHANGELOG.md)                      | CLI and web interface release history                       |
 
 ## Project background
 
