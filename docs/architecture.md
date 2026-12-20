@@ -82,9 +82,12 @@ The browser communicates with Flask using JSON API requests.
 - Binary vault formatting
 - Header validation
 - File validation
-- Temporary-file writes
-- Atomic replacement
-- Private file permissions
+- Private temporary files in the vault directory
+- Atomic replacement of the encrypted vault file
+- Temporary file cleanup after write failures
+
+See [Vault saves and failed writes](security.md#vault-saves-and-failed-writes)
+for Linux permissions and how My Vault handles an unsuccessful save.
 
 ## Vault File Format
 
@@ -137,15 +140,23 @@ my_vault/
 │   ├── architecture.md
 │   ├── backup-recovery.md
 │   ├── deployment.md
+│   ├── images/  (demo screenshots)
 │   ├── security.md
 │   └── testing.md
 │
+├── licenses/
+│   └── lucide-LICENSE
+│
 ├── tests/
+│   ├── test_cli_passwords.py
 │   ├── test_crypto.py
+│   ├── test_entry_updates.py
 │   ├── test_generator.py
 │   ├── test_manager.py
 │   ├── test_rate_limiter.py
+│   ├── test_request_validation.py
 │   ├── test_security_headers.py
+│   ├── test_session_activity.py
 │   ├── test_session_monitor.py
 │   ├── test_storage.py
 │   ├── test_validation.py
@@ -163,7 +174,9 @@ my_vault/
 │
 ├── web/
 │   ├── __init__.py
+│   ├── rate_limiter.py
 │   ├── routes.py
+│   ├── session_monitor.py
 │   ├── static/
 │   │   ├── css/
 │   │   │   └── style.css
@@ -184,9 +197,11 @@ my_vault/
 │
 ├── CHANGELOG.md
 ├── gunicorn.conf.py
+├── LICENSE
 ├── main.py
 ├── README.md
 ├── requirements.txt
+├── THIRD_PARTY_NOTICES.md
 └── .gitignore
 ```
 
@@ -234,18 +249,20 @@ Supported operations include:
 
 ### Password Generator
 
-The built-in password generator uses Python's `secrets` module to generate random passwords.
+The generator uses Python's `secrets` module. Each password contains at least
+one lowercase letter, one uppercase letter and one digit. With symbols enabled,
+it also contains at least one symbol.
 
-Features include:
+The generator accepts integer lengths from 12 to 1,024 characters. These limits
+apply only to generated passwords. The Add and Edit forms request 20 characters
+with symbols enabled.
 
-- Configurable password length
-- Minimum password length enforcement
-- Lowercase letters
-- Uppercase letters
-- Numeric characters
-- Optional special characters
-
-The web interface supports password generation directly inside the Add/Edit password form.
+The `POST /api/password/generate` endpoint expects a JSON object. Send `{}` for
+the defaults or supply `length` and a boolean `include_symbols`. For example,
+`{"length": 24, "include_symbols": false}` requests a 24-character password
+using only letters and digits.
+The API returns HTTP 400 for invalid settings
+or a missing JSON body.
 
 ### Search and Sorting
 
@@ -346,7 +363,7 @@ Vault entries, master passwords, and encryption keys are not intentionally store
 | Nginx HTTPS reverse proxy         | Tested                    |
 | systemd service hardening         | Tested                    |
 | Encrypted backup and recovery     | Tested with a dummy vault |
-| Automated tests                   | 186 passed                |
+| Automated tests                   | 220 passed                |
 
 ### Project Purpose
 

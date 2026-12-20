@@ -72,6 +72,24 @@ AES-GCM provides authenticated encryption, allowing the application to detect au
 
 The master password and derived encryption key are not saved as part of the encrypted vault file.
 
+### Vault saves and failed writes
+
+On Linux, My Vault requests `0700` when it creates the vault directory.
+It leaves existing directory permissions unchanged. Check those permissions
+when deploying to an existing directory.
+
+My Vault writes the encrypted data to a uniquely named private file in the
+same directory. It flushes the file, calls `os.fsync()` and closes it before
+using `os.replace()` to atomically replace the vault file.
+
+If a write fails before replacement, the previous file stays in place and
+My Vault attempts to remove the temporary file. If an entry cannot be saved,
+`VaultManager` restores the previous entries in memory. It activates a new
+vault or a new master password only after the save succeeds.
+
+A sudden shutdown can interrupt cleanup. Keep a separate
+[verified backup](backup-recovery.md) for recovery.
+
 ### Vault Locking and Memory Management
 
 When the vault is locked, `VaultManager` releases its references to:
@@ -201,6 +219,10 @@ When inactivity exceeds the configured timeout:
 The master password must be entered again to continue accessing the vault.
 
 Routine session status checks do not refresh the server-side inactivity timer.
+
+Requests rejected because of missing or invalid CSRF tokens do not refresh
+the inactivity timer. Activity is refreshed after the required session and
+CSRF checks pass.
 
 ### Background Session Monitor
 

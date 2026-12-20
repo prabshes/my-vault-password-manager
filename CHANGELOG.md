@@ -27,7 +27,29 @@ The web phase added:
 - Added browser security headers and restricted caching of sensitive responses.
 - Replaced automatic clipboard clearing with a reminder after copying passwords.
 - Tested the web service with Gunicorn, Nginx, HTTPS and systemd.
-- Updated cryptography, Werkzeug and setuptools. The recorded regression run passed 186 tests.
+- Updated cryptography, Werkzeug and setuptools.
+
+### Code quality and reliability
+
+- Removed duplicate test definitions and redundant CSS rules.
+- Consolidated CLI password prompts and browser password controls.
+- Centralised API error handling and entry metadata serialisation.
+- Prevented stale browser responses from affecting newer sessions.
+- Fixed duplicate password reveal controls in Microsoft Edge.
+- Restored in-memory vault state when saving fails.
+- Preserved unspecified entry fields during partial updates.
+
+### Additional security improvements
+
+- Used private, uniquely named temporary files for vault saves.
+- Added temporary file cleanup after failed writes.
+- Prevented rejected CSRF requests from extending the inactivity timer.
+- Added stricter JSON request and entry field validation.
+- Limited generated passwords to between 12 and 1,024 characters.
+
+### Automated testing
+
+- Expanded the regression suite from 186 to 220 passing tests.
 
 ## v1.0.0 — CLI (2026-07-26)
 

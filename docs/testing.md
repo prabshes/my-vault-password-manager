@@ -13,7 +13,7 @@ python -m pytest -q
 Current result:
 
 ```text
-186 passed
+220 passed
 ```
 
 For detailed output:
@@ -53,6 +53,10 @@ The automated suite currently covers:
 - Persistence
 - Storage validation
 - File permissions
+- Temporary file cleanup after failed writes
+- Preservation of vault state after failed saves
+- Partial updates that preserve unspecified entry fields
+- Password generator length limits
 - Master-password changes
 - Flask homepage
 - Vault status API
@@ -64,7 +68,7 @@ The automated suite currently covers:
 - Entry editing
 - Entry deletion
 - Password reveal
-- Password generation
+- Rejection of invalid settings by the password generation API
 - Protection against exposing passwords in list responses
 - Preservation of existing passwords during blank-password edits
 
@@ -108,6 +112,10 @@ The last recorded compatibility exercise created a dummy vault with
 - `tests/test_session_monitor.py` checks background locking and synchronisation.
 - `tests/test_rate_limiter.py` checks failure counts, lockouts and expiry.
 - `tests/test_security_headers.py` checks browser headers and caching rules.
+- `tests/test_cli_passwords.py` checks CLI password prompts.
+- `tests/test_entry_updates.py` checks partial edits and field validation.
+- `tests/test_session_activity.py` checks inactivity timer behaviour after CSRF validation.
+- `tests/test_request_validation.py` checks JSON request types and password generation limits.
 
 
 ## Git Workflow

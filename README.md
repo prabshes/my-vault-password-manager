@@ -130,7 +130,7 @@ host must be trusted.
 python -m pytest -q
 ```
 
-The last recorded run passed **186 tests**. The release checks also covered
+The last recorded run passed **220 tests**. Earlier release checks also covered
 a dummy vault backup and restore, cross-version encryption compatibility,
 a service restart, and session invalidation in the browser.
 
