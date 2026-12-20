@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from core.constants import (
     MAGIC,
@@ -25,7 +26,7 @@ def save_vault(
     """Safely save an encrypted vault to disk."""
 
     path = Path(filename)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
 
     if len(salt) != SALT_LENGTH:
         raise ValueError("Invalid salt length.")
@@ -41,15 +42,22 @@ def save_vault(
         + ciphertext
     )
 
-    temporary_path = path.with_suffix(path.suffix + ".tmp")
+    # A private, unique name in the same directory keeps replacement atomic.
+    temporary_path = None
+    try:
+        with NamedTemporaryFile(
+            dir=path.parent, prefix=f".{path.name}.", suffix=".dat.tmp", delete=False
+        ) as file:
+            temporary_path = Path(file.name)
+            file.write(payload)
+            file.flush()
+            os.fsync(file.fileno())
 
-    with open(temporary_path, "wb") as file:
-        file.write(payload)
-        file.flush()
-        os.fsync(file.fileno())
-
-    os.chmod(temporary_path, 0o600)
-    os.replace(temporary_path, path)
+        os.replace(temporary_path, path)
+    except BaseException:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+        raise
 
 
 def load_vault(filename: str | Path) -> dict:

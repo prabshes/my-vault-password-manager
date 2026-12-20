@@ -142,7 +142,6 @@ def test_save_vault_replaces_existing_file(tmp_path):
 
 def test_save_vault_removes_temporary_file_after_success(tmp_path):
     vault_path = tmp_path / "vault.dat"
-    temporary_path = tmp_path / "vault.dat.tmp"
 
     save_vault(
         vault_path,
@@ -152,7 +151,7 @@ def test_save_vault_removes_temporary_file_after_success(tmp_path):
     )
 
     assert vault_path.exists() is True
-    assert temporary_path.exists() is False
+    assert list(tmp_path.iterdir()) == [vault_path]
 
 
 def test_load_vault_rejects_empty_file(tmp_path):
@@ -236,3 +235,50 @@ def test_loaded_ciphertext_contains_all_remaining_bytes(tmp_path):
     loaded = load_vault(vault_path)
 
     assert loaded["ciphertext"] == ciphertext
+
+
+@pytest.mark.parametrize("failure", ["fsync", "replace"])
+def test_write_failure_keeps_original_and_removes_temp(tmp_path, monkeypatch, failure):
+    path = tmp_path / "vault.dat"
+    path.write_bytes(b"original")
+    modes = []
+    original_fsync = os.fsync
+
+    def check_write(fd):
+        modes.append(os.fstat(fd).st_mode & 0o777)
+        if failure == "fsync":
+            raise OSError("simulated fsync failure")
+        original_fsync(fd)
+
+    def fail_replace(source, destination):
+        raise OSError("simulated replace failure")
+
+    monkeypatch.setattr("core.storage.os.fsync", check_write)
+    monkeypatch.setattr("core.storage.os.replace", fail_replace)
+    old_mask = os.umask(0o022)
+    try:
+        with pytest.raises(OSError, match=f"simulated {failure} failure"):
+            save_vault(path, b"s" * SALT_LENGTH, b"n" * NONCE_LENGTH, b"updated")
+    finally:
+        os.umask(old_mask)
+
+    assert path.read_bytes() == b"original"
+    assert list(tmp_path.iterdir()) == [path]
+    assert modes == [0o600]
+
+
+def test_save_uses_private_directory_and_leaves_other_files_alone(tmp_path):
+    path = tmp_path / "data" / "vault.dat"
+    old_mask = os.umask(0o022)
+    try:
+        save_vault(path, b"s" * SALT_LENGTH, b"n" * NONCE_LENGTH, b"first")
+    finally:
+        os.umask(old_mask)
+    assert path.parent.stat().st_mode & 0o777 == 0o700
+
+    other = path.with_suffix(".dat.tmp")
+    other.write_bytes(b"unrelated")
+    save_vault(path, b"s" * SALT_LENGTH, b"n" * NONCE_LENGTH, b"updated")
+    assert other.read_bytes() == b"unrelated"
+    assert load_vault(path)["ciphertext"] == b"updated"
+    assert set(path.parent.iterdir()) == {path, other}
